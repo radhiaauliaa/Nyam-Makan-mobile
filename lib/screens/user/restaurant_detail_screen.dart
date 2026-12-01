@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../services/menu_service.dart';
 import '../../services/review_service.dart';
+import '../../services/analytics_service.dart';
 import '../shared/restaurant_map_screen.dart';
 import 'reservation_screen.dart';
 import 'review_screen.dart';
@@ -37,6 +38,9 @@ class RestaurantDetailScreen extends StatefulWidget {
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  int _lastTrackedTabIndex = 0;
+  final Set<String> _favoriteMenuIds = {};
+  final Set<String> _menuFavoriteRequests = {};
 
   int _getSafeRating(dynamic ratingValue) {
     if (ratingValue == null) return 0;
@@ -49,7 +53,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('restaurant_detail_screen');
+    AnalyticsService.logViewRestaurant(widget.restaurant.id);
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(_trackMenuTabView);
+    AnalyticsService.logViewMenu(widget.restaurant.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadFavoriteMenus();
+    });
     // Sinkronisasi rating & review count di Firestore saat membuka detail resto
     ReviewService().updateRestaurantRating(widget.restaurant.id).catchError((
       e,
@@ -58,8 +69,82 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     });
   }
 
+  void _trackMenuTabView() {
+    final currentIndex = _tabController.index;
+    if (currentIndex == _lastTrackedTabIndex) return;
+
+    _lastTrackedTabIndex = currentIndex;
+    if (currentIndex == 0) {
+      AnalyticsService.logViewMenu(widget.restaurant.id);
+    }
+  }
+
+  Future<void> _loadFavoriteMenus() async {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+
+    try {
+      final favoriteMenuIds = await MenuService().getFavoriteMenuIds(user.id);
+      if (!mounted) return;
+      setState(() {
+        _favoriteMenuIds
+          ..clear()
+          ..addAll(favoriteMenuIds);
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Failed to load favorite menus: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal memuat menu favorit.')),
+      );
+    }
+  }
+
+  Future<void> _toggleMenuFavorite(Menu menu) async {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login untuk menyukai menu.')),
+      );
+      return;
+    }
+    if (!_menuFavoriteRequests.add(menu.id)) return;
+
+    final isFavorite = _favoriteMenuIds.contains(menu.id);
+    setState(() {});
+
+    try {
+      await MenuService().setMenuFavorite(
+        userId: user.id,
+        menuId: menu.id,
+        isFavorite: !isFavorite,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (isFavorite) {
+          _favoriteMenuIds.remove(menu.id);
+        } else {
+          _favoriteMenuIds.add(menu.id);
+        }
+      });
+      if (!isFavorite) {
+        await AnalyticsService.logLikeMenu(menuId: menu.id);
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Failed to update favorite menu: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal memperbarui menu favorit.')),
+      );
+    } finally {
+      _menuFavoriteRequests.remove(menu.id);
+      if (mounted) setState(() {});
+    }
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_trackMenuTabView);
     _tabController.dispose();
     super.dispose();
   }
@@ -544,8 +629,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
           }).whereType<String>();
 
           if (menuNames.any(
-            (name) => name.trim().toLowerCase() ==
-                item.name.trim().toLowerCase(),
+            (name) =>
+                name.trim().toLowerCase() == item.name.trim().toLowerCase(),
           )) {
             total += (data['rating'] as num?)?.toDouble() ?? 0;
             count++;
@@ -663,11 +748,26 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                                 color: AppColors.primaryOrange,
                               ),
                             ),
-                            if (item.hasDiscount)
-                              _buildMenuPromoBadge(item),
+                            if (item.hasDiscount) _buildMenuPromoBadge(item),
                           ],
                         ),
                       ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _favoriteMenuIds.contains(item.id)
+                        ? 'Hapus dari menu favorit'
+                        : 'Sukai menu',
+                    onPressed: _menuFavoriteRequests.contains(item.id)
+                        ? null
+                        : () => _toggleMenuFavorite(item),
+                    icon: Icon(
+                      _favoriteMenuIds.contains(item.id)
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      color: _favoriteMenuIds.contains(item.id)
+                          ? Colors.red
+                          : Colors.grey,
                     ),
                   ),
                 ],

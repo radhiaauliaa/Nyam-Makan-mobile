@@ -1,5 +1,6 @@
 // widgets/custom_bottom_nav_bar.dart
 import 'package:flutter/material.dart';
+import '../services/analytics_service.dart';
 import '../utils/theme.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
@@ -55,7 +56,13 @@ class CustomBottomNavBar extends StatelessWidget {
   }) {
     return Expanded(
       child: GestureDetector(
-        onTap: () => onTap(index),
+        onTap: () {
+          AnalyticsService.logActivity(
+            'navigation_selected',
+            parameters: {'destination': label.toLowerCase()},
+          );
+          onTap(index);
+        },
         behavior: HitTestBehavior.opaque,
         child: Container(
           color: Colors.transparent,

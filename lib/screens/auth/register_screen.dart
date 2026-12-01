@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../utils/theme.dart';
 import 'login_screen.dart';
 import '../../widgets/PhoneNumberInput.dart';
@@ -23,6 +24,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _agreeToTerms = false;
   bool _isLoading = false;
   bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.logScreenView('register_screen');
+  }
 
   @override
   void dispose() {
@@ -162,6 +169,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _usernameController.text.trim(),
         _selectedRole,
       );
+      await AnalyticsService.logRegister('password');
 
       // Show success dialog and navigate
       _showSuccessDialog(

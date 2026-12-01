@@ -11,6 +11,7 @@ import '../../widgets/owner_bottom_nav_bar.dart';
 import 'owner_home_screen.dart';
 import 'manage_menu_screen.dart';
 import '../../services/fcm_service.dart';
+import '../../services/analytics_service.dart';
 import 'package:intl/intl.dart';
 
 class ManageReservationScreen extends StatefulWidget {
@@ -28,6 +29,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('manage_reservation_screen');
     _tabController = TabController(length: 4, vsync: this);
 
     // Load reservations when screen initializes

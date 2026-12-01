@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/analytics_service.dart';
 import '../../services/chatbot_service.dart';
 import '../../utils/theme.dart';
 
@@ -35,6 +36,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     'Rekomendasi menu',
     'Cek reservasi saya',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.logScreenView('chatbot_screen');
+    AnalyticsService.logChatbotUsage();
+  }
 
   @override
   void dispose() {

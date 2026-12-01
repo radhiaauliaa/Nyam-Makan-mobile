@@ -13,6 +13,7 @@ import '../../models/restaurant_model.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/fcm_service.dart';
+import '../../services/analytics_service.dart';
 import '../../services/notification_service.dart';
 import '../shared/notifications_screen.dart';
 import '../../widgets/custom_bottom_nav_bar.dart';
@@ -32,6 +33,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('admin_home_screen');
     _loadStats();
   }
 

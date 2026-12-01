@@ -8,6 +8,7 @@ import '../../models/restaurant_model.dart';
 import '../../providers/reservation_provider.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/analytics_service.dart';
 import 'payment_screen.dart';
 import '../../utils/theme.dart';
 
@@ -23,6 +24,12 @@ class ReservationDetailScreen extends StatefulWidget {
 
 class _ReservationDetailScreenState extends State<ReservationDetailScreen> {
   bool _isUploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.logScreenView('reservation_detail_screen');
+  }
 
   @override
   Widget build(BuildContext context) {

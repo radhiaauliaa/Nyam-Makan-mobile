@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/reservation_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/reservation_provider.dart';
+import '../../services/analytics_service.dart';
 import 'reservation_detail_screen.dart';
 import 'favorite_screen.dart';
 import 'home_screen.dart';
@@ -24,6 +25,7 @@ class _ListScreenState extends State<ListScreen>
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('reservation_list_screen');
     _tabController = TabController(length: 3, vsync: this);
   }
 

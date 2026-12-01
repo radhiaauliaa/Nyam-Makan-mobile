@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../providers/location_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../widgets/restaurant_card.dart';
 import 'favorite_screen.dart';
 import 'list_screen.dart';
@@ -48,6 +49,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('search_screen');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<RestaurantProvider>().loadRestaurants();
     });
@@ -77,6 +79,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final query = _searchController.text.trim();
 
     if (query.isNotEmpty) {
+      AnalyticsService.logSearch(query);
       setState(() {
         _searchMode = SearchMode.manual;
       });

@@ -9,6 +9,7 @@ import '../../widgets/menu_item_card.dart';
 import '../../services/notification_service.dart';
 import '../../services/report_service.dart';
 import '../../services/review_service.dart';
+import '../../services/analytics_service.dart';
 import '../../utils/theme.dart';
 
 class ReviewScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('review_screen');
     if (widget.existingReview != null) {
       _reviewController.text = widget.existingReview!.comment;
       _rating = widget.existingReview!.rating.toDouble();
@@ -476,6 +478,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       final reportService = ReportService();
       await reportService.checkRestaurantPoorRating(widget.restaurant.id);
 
+      await AnalyticsService.logActivity('review_submitted');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Ulasan berhasil ditambahkan!'),

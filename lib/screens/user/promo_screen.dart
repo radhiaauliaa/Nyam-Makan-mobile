@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../models/promo_model.dart';
 import '../../models/restaurant_model.dart';
 import '../../models/menu_model.dart';
+import '../../services/analytics_service.dart';
 import 'home_screen.dart';
 import 'favorite_screen.dart';
 import 'list_screen.dart';
@@ -32,6 +33,7 @@ class _PromoScreenState extends State<PromoScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_isInitialized) {
+      AnalyticsService.logScreenView('promo_screen');
       final promoProvider = Provider.of<PromoProvider>(context, listen: false);
       promoProvider.loadActivePromos();
       _isInitialized = true;

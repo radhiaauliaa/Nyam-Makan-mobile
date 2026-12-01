@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/reservation_model.dart';
+import '../services/analytics_service.dart';
 import '../services/reservation_service.dart';
 import '../services/notification_service.dart';
 
@@ -407,6 +408,14 @@ class ReservationProvider with ChangeNotifier {
         );
         // Mark payment as verified
         await _reservationService.markPaymentVerified(reservationId);
+        if (reservation.paymentVerified != true &&
+            reservation.status != 'confirmed' &&
+            reservation.status != 'completed') {
+          await AnalyticsService.logPurchase(
+            value: reservation.dpAmount,
+            transactionId: reservation.id,
+          );
+        }
 
         // SEND NOTIFICATION to user (confirmed)
         // Format date and time for notification
@@ -472,6 +481,7 @@ class ReservationProvider with ChangeNotifier {
         'cancelled',
         reason: reason,
       );
+      await AnalyticsService.logActivity('reservation_cancelled');
       return true;
     } catch (e) {
       _error = e.toString();

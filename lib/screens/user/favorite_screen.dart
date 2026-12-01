@@ -7,6 +7,7 @@ import '../../models/user_model.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../widgets/restaurant_card.dart';
 import 'list_screen.dart';
 import 'search_screen.dart';
@@ -30,6 +31,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('favorite_screen');
     _loadData();
   }
 

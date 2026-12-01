@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/user_model.dart';
+import '../../services/analytics_service.dart';
 import '../auth/login_screen.dart';
 import 'edit_profile_screen.dart';
 import 'help_screen.dart';
@@ -43,6 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('profile_screen');
     _loadUserStats();
   }
 
