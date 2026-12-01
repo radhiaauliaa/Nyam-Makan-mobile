@@ -1,5 +1,6 @@
 // widgets/owner_bottom_nav_bar.dart
 import 'package:flutter/material.dart';
+import '../services/analytics_service.dart';
 import '../utils/theme.dart';
 
 class OwnerBottomNavBar extends StatelessWidget {
@@ -48,7 +49,13 @@ class OwnerBottomNavBar extends StatelessWidget {
   Widget _buildNavItem(IconData icon, String label, int index) {
     final isSelected = index == currentIndex;
     return InkWell(
-      onTap: () => onTap(index),
+      onTap: () {
+        AnalyticsService.logActivity(
+          'navigation_selected',
+          parameters: {'destination': label.toLowerCase()},
+        );
+        onTap(index);
+      },
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

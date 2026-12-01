@@ -14,6 +14,7 @@ import '../../providers/notification_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
 import '../../services/fcm_service.dart';
+import '../../services/analytics_service.dart';
 import '../shared/notifications_screen.dart';
 import '../shared/chatbot_screen.dart';
 import '../../utils/theme.dart';
@@ -28,6 +29,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _isInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.logScreenView('home_screen');
+  }
 
   @override
   void didChangeDependencies() {

@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/reservation_provider.dart';
 import '../../providers/promo_provider.dart';
 import '../../services/menu_service.dart';
+import '../../services/analytics_service.dart';
 // import '../../widgets/menu_item_card.dart';
 import '../../utils/theme.dart';
 // import '../../widgets/custom_textfield.dart';
@@ -56,6 +57,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('reservation_screen');
     _selectedPromo = widget.selectedPromo;
   }
 
@@ -512,7 +514,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
       ),
     );
   }
-  
+
   Widget _buildMenuSelection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1058,6 +1060,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
       final success = await reservationProvider.createReservation(reservation);
 
       if (success && mounted) {
+        await AnalyticsService.logReservation();
         // Tampilkan dialog sukses dengan informasi proses
         showDialog(
           context: context,

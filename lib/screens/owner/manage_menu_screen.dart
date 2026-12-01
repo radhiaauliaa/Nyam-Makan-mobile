@@ -9,6 +9,7 @@ import '../../providers/menu_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/analytics_service.dart';
 import '../../widgets/owner_bottom_nav_bar.dart';
 import '../../models/restaurant_model.dart';
 import 'owner_home_screen.dart';
@@ -25,6 +26,7 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('manage_menu_screen');
 
     // Load menu data when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {

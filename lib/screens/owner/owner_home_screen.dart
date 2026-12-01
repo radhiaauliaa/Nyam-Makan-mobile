@@ -17,6 +17,7 @@ import 'payment_settings_screen.dart';
 import 'manage_promo_screen.dart';
 import '../../providers/notification_provider.dart';
 import '../../services/fcm_service.dart';
+import '../../services/analytics_service.dart';
 import '../shared/notifications_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
@@ -114,6 +115,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('owner_home_screen');
     // Setup listener untuk ketika kembali ke screen
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupRefreshListener();

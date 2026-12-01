@@ -1,5 +1,6 @@
 // screens/shared/splash_screen.dart
 import 'package:flutter/material.dart';
+import '../../services/analytics_service.dart';
 import '../auth/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('splash_screen');
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2000),

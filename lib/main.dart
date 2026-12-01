@@ -1,6 +1,7 @@
 // main.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'utils/theme.dart';
@@ -13,6 +14,7 @@ import 'providers/notification_provider.dart';
 import 'providers/promo_provider.dart';
 import 'providers/location_provider.dart';
 import 'services/fcm_service.dart';
+import 'services/analytics_service.dart';
 import 'firebase_options.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 
@@ -57,6 +59,9 @@ class MyApp extends StatelessWidget {
           useMaterial3: true,
         ),
         home: const AuthLandingScreen(),
+        navigatorObservers: [
+          FirebaseAnalyticsObserver(analytics: AnalyticsService.instance),
+        ],
       ),
     );
   }

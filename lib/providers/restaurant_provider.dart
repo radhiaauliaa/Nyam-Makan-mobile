@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/restaurant_model.dart';
 import '../models/menu_model.dart';
+import '../services/analytics_service.dart';
 import '../services/restaurant_service.dart';
 import '../services/notification_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -68,12 +69,12 @@ class RestaurantProvider with ChangeNotifier {
 
   try {
     _currentRestaurant = await _restaurantService.getRestaurantByOwner(ownerId);
-    
+
     // Setup realtime listener jika restaurant ditemukan
     if (_currentRestaurant != null) {
       _setupRestaurantListener(_currentRestaurant!.id);
     }
-    
+
     _isLoading = false;
     notifyListeners();
   } catch (e) {
@@ -87,7 +88,7 @@ class RestaurantProvider with ChangeNotifier {
   void _setupRestaurantListener(String restaurantId) {
   // Cancel previous listener if exists
   _restaurantListener?.cancel();
-  
+
   _restaurantListener = FirebaseFirestore.instance
       .collection('restaurants')
       .doc(restaurantId)
@@ -378,6 +379,7 @@ void dispose() {
         }
 
         _favoriteRestaurants.add(restaurantToAdd);
+        await AnalyticsService.logLikeRestaurant();
         print('Added restaurant ${restaurantToAdd.name} to favorites');
       }
 

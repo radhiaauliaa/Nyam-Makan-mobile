@@ -9,6 +9,7 @@ import '../../models/restaurant_model.dart';
 import '../../providers/reservation_provider.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/analytics_service.dart';
 import '../../utils/theme.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -28,6 +29,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('payment_screen');
     final savedMethod = widget.reservation.paymentMethod.toLowerCase();
     if (savedMethod == 'transfer' || savedMethod == 'qris') {
       _selectedPaymentMethod = savedMethod;
@@ -967,6 +969,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           widget.reservation.id,
           uploadedUrl,
         );
+        await AnalyticsService.logActivity('payment_proof_uploaded');
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

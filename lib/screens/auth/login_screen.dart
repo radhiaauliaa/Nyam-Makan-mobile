@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../utils/theme.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
@@ -26,6 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logScreenView('login_screen');
     _restoreSession();
   }
 
@@ -208,6 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
+      await AnalyticsService.logLogin('password');
       _navigateToRole(authProvider.user?.role);
     } catch (e) {
       print('❌ Login error: $e');
@@ -235,6 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
       if (authProvider.user != null) {
+        await AnalyticsService.logLogin('google');
         _navigateToRole(authProvider.user!.role);
       } else {
         setState(() => _isLoading = false);

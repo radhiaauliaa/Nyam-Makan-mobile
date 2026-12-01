@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/analytics_service.dart';
 import '../../utils/theme.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
@@ -13,6 +14,12 @@ class RoleSelectionScreen extends StatefulWidget {
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   String? _selectedRole;
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.logScreenView('role_selection_screen');
+  }
 
   Future<void> _completeRegistration() async {
     if (_selectedRole == null) {
