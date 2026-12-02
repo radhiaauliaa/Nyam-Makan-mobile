@@ -2,6 +2,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/reservation_model.dart';
 
+class ReservationUnavailableException implements Exception {
+  @override
+  String toString() => 'Restoran tidak menerima reservasi baru saat ini.';
+}
+
 class ReservationService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -80,10 +85,24 @@ class ReservationService {
   // Create new reservation
   Future<void> createReservation(Reservation reservation) async {
     try {
-      await _firestore
+      final restaurantRef = _firestore
+          .collection('restaurants')
+          .doc(reservation.restaurantId);
+      final reservationRef = _firestore
           .collection('reservations')
-          .doc(reservation.id)
-          .set(reservation.toMap());
+          .doc(reservation.id);
+
+      await _firestore.runTransaction((transaction) async {
+        final restaurantSnapshot = await transaction.get(restaurantRef);
+        if (!restaurantSnapshot.exists ||
+            restaurantSnapshot.data()?['acceptsReservations'] != true) {
+          throw ReservationUnavailableException();
+        }
+
+        transaction.set(reservationRef, reservation.toMap());
+      });
+    } on ReservationUnavailableException {
+      rethrow;
     } catch (e) {
       throw Exception('Gagal membuat reservasi: $e');
     }

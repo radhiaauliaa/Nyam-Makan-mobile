@@ -10,6 +10,7 @@ import '../../models/restaurant_model.dart';
 import '../../widgets/owner_bottom_nav_bar.dart';
 import 'owner_home_screen.dart';
 import 'manage_menu_screen.dart';
+import 'payment_settings_screen.dart';
 import '../../services/fcm_service.dart';
 import '../../services/analytics_service.dart';
 import 'package:intl/intl.dart';
@@ -25,6 +26,7 @@ class ManageReservationScreen extends StatefulWidget {
 class _ManageReservationScreenState extends State<ManageReservationScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  bool _isUpdatingReservationAvailability = false;
 
   @override
   void initState() {
@@ -182,6 +184,163 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
         );
       },
     );
+  }
+
+  Widget _buildReservationAvailabilityControl(Restaurant? restaurant) {
+    final isEnabled = restaurant?.acceptsReservations ?? false;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Menerima reservasi',
+                  style: TextStyle(
+                    color: Colors.black87,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isEnabled
+                      ? 'Aktif — pengguna bisa mengajukan reservasi.'
+                      : 'Nonaktif — reservasi baru tidak tersedia.',
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: isEnabled,
+            activeThumbColor: Colors.white,
+            activeTrackColor: AppColors.primaryOrange,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: Colors.grey,
+            onChanged: restaurant == null || _isUpdatingReservationAvailability
+                ? null
+                : (value) => _setReservationAvailability(restaurant, value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setReservationAvailability(
+    Restaurant restaurant,
+    bool enabled,
+  ) async {
+    if (_isUpdatingReservationAvailability) return;
+
+    if (enabled && !_hasReservationPaymentMethod(restaurant)) {
+      final openPaymentSettings = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Atur metode pembayaran'),
+          content: const Text(
+            'Reservasi menggunakan pembayaran DP setelah disetujui. '
+            'Atur transfer bank atau QRIS sebelum mengaktifkan reservasi.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Nanti'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Atur Pembayaran'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
+      if (openPaymentSettings == true) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => PaymentSettingsScreen(restaurant: restaurant),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!enabled) {
+      final shouldDisable = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Nonaktifkan reservasi?'),
+          content: const Text(
+            'Pengguna tidak dapat membuat reservasi baru. '
+            'Reservasi yang sudah masuk tetap harus dikelola dan tidak dibatalkan.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Nonaktifkan'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || shouldDisable != true) return;
+    }
+
+    setState(() => _isUpdatingReservationAvailability = true);
+    try {
+      final restaurantProvider = context.read<RestaurantProvider>();
+      restaurantProvider.clearError();
+      final success = await restaurantProvider.updateRestaurant(
+        restaurant.copyWith(
+          acceptsReservations: enabled,
+          updatedAt: DateTime.now(),
+        ),
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? enabled
+                      ? 'Reservasi berhasil diaktifkan.'
+                      : 'Reservasi berhasil dinonaktifkan.'
+                : restaurantProvider.error ?? 'Gagal memperbarui pengaturan.',
+          ),
+          backgroundColor: success ? Colors.green : Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUpdatingReservationAvailability = false);
+      }
+    }
+  }
+
+  bool _hasReservationPaymentMethod(Restaurant restaurant) {
+    final hasBankTransfer =
+        (restaurant.bankName?.trim().isNotEmpty ?? false) &&
+        (restaurant.accountNumber?.trim().isNotEmpty ?? false) &&
+        (restaurant.accountName?.trim().isNotEmpty ?? false);
+    final hasQris = restaurant.qrisImageUrl?.trim().isNotEmpty ?? false;
+    return hasBankTransfer || hasQris;
   }
 
   Widget _buildStatsOverview(
@@ -1174,6 +1333,8 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: selectedTime,
+      initialEntryMode: TimePickerEntryMode.input,
+      helpText: 'Masukkan jam alternatif (24 jam)',
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
@@ -1349,7 +1510,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
         left: 20,
         right: 20,
         top: MediaQuery.of(context).padding.top + 20,
-        bottom: 30,
+        bottom: 16,
       ),
       decoration: const BoxDecoration(color: AppColors.primaryOrange),
       child: Column(
@@ -1370,6 +1531,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+          _buildReservationAvailabilityControl(restaurant),
         ],
       ),
     );
