@@ -39,6 +39,7 @@ class Restaurant {
 
   // Restaurant operation status
   final bool? isOpen;
+  final bool acceptsReservations;
 
   Restaurant({
     required this.id,
@@ -72,6 +73,7 @@ class Restaurant {
     this.bankName,
     this.qrisImageUrl,
     this.isOpen,
+    this.acceptsReservations = false,
   });
 
   factory Restaurant.fromMap(Map<String, dynamic> map) {
@@ -157,6 +159,7 @@ class Restaurant {
       bankName: map['bankName'],
       qrisImageUrl: map['qrisImageUrl'],
       isOpen: map['isOpen'] is bool ? map['isOpen'] as bool : null,
+      acceptsReservations: map['acceptsReservations'] == true,
     );
   }
 
@@ -225,6 +228,7 @@ class Restaurant {
       'bankName': bankName,
       'qrisImageUrl': qrisImageUrl,
       'isOpen': isOpen,
+      'acceptsReservations': acceptsReservations,
     };
   }
 
@@ -305,6 +309,7 @@ class Restaurant {
     String? bankName,
     String? qrisImageUrl,
     bool? isOpen,
+    bool? acceptsReservations,
   }) {
     return Restaurant(
       id: id ?? this.id,
@@ -336,6 +341,7 @@ class Restaurant {
       bankName: bankName ?? this.bankName,
       qrisImageUrl: qrisImageUrl ?? this.qrisImageUrl,
       isOpen: isOpen ?? this.isOpen,
+      acceptsReservations: acceptsReservations ?? this.acceptsReservations,
     );
   }
 }

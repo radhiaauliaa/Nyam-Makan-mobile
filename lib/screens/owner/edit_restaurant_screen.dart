@@ -910,6 +910,12 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
         license: _restaurant.license,
         createdAt: _restaurant.createdAt,
         updatedAt: DateTime.now(),
+        accountName: _restaurant.accountName,
+        accountNumber: _restaurant.accountNumber,
+        bankName: _restaurant.bankName,
+        qrisImageUrl: _restaurant.qrisImageUrl,
+        isOpen: _restaurant.isOpen,
+        acceptsReservations: _restaurant.acceptsReservations,
       );
 
       // Call provider to update the restaurant

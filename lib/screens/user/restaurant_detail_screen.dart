@@ -41,6 +41,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   int _lastTrackedTabIndex = 0;
   final Set<String> _favoriteMenuIds = {};
   final Set<String> _menuFavoriteRequests = {};
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _restaurantStream;
 
   int _getSafeRating(dynamic ratingValue) {
     if (ratingValue == null) return 0;
@@ -53,6 +54,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   @override
   void initState() {
     super.initState();
+    _restaurantStream = FirebaseFirestore.instance
+        .collection('restaurants')
+        .doc(widget.restaurant.id)
+        .snapshots();
     AnalyticsService.logScreenView('restaurant_detail_screen');
     AnalyticsService.logViewRestaurant(widget.restaurant.id);
     _tabController = TabController(length: 3, vsync: this);
@@ -67,6 +72,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     ) {
       debugPrint('Sync rating error: $e');
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant RestaurantDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.restaurant.id != widget.restaurant.id) {
+      _restaurantStream = FirebaseFirestore.instance
+          .collection('restaurants')
+          .doc(widget.restaurant.id)
+          .snapshots();
+    }
   }
 
   void _trackMenuTabView() {
@@ -438,50 +454,112 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             ),
           ],
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            RestaurantMapScreen(restaurant: widget.restaurant),
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: _restaurantStream,
+            builder: (context, snapshot) {
+              final restaurantSnapshot = snapshot.data;
+              final isCheckingReservationStatus =
+                  !snapshot.hasError &&
+                  restaurantSnapshot == null &&
+                  snapshot.connectionState == ConnectionState.waiting;
+              final acceptsReservations = !snapshot.hasError &&
+                  (restaurantSnapshot == null
+                      ? widget.restaurant.acceptsReservations
+                      : restaurantSnapshot.exists &&
+                            restaurantSnapshot.data()?['acceptsReservations'] ==
+                                true);
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => RestaurantMapScreen(
+                                  restaurant: widget.restaurant,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.map_outlined),
+                          label: const Text('Lihat Map'),
+                        ),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.map_outlined),
-                  label: const Text('Lihat Map'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: widget.restaurant.isOpen == true
-                      ? () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ReservationScreen(
-                                restaurant: widget.restaurant,
-                                selectedPromo: widget.selectedPromo,
+                      if (acceptsReservations) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ReservationScreen(
+                                    restaurant: widget.restaurant,
+                                    selectedPromo: widget.selectedPromo,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.event_available),
+                            label: const Text('Reservasi'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryOrange,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (!acceptsReservations)
+                    Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: snapshot.hasError
+                            || isCheckingReservationStatus
+                            ? Colors.orange.shade50
+                            : AppColors.lightOrange,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            snapshot.hasError || isCheckingReservationStatus
+                                ? Icons.info_outline
+                                : Icons.event_busy,
+                            size: 18,
+                            color: AppColors.darkOrange,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              snapshot.hasError
+                                  ? 'Status reservasi tidak dapat dimuat.'
+                                  : isCheckingReservationStatus
+                                  ? 'Memuat status reservasi...'
+                                  : 'Tidak menerima reservasi saat ini.',
+                              style: TextStyle(
+                                color: AppColors.darkOrange,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          );
-                        }
-                      : null,
-                  icon: const Icon(Icons.event_available),
-                  label: const Text('Reservasi'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryOrange,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey[300],
-                    disabledForegroundColor: Colors.grey[600],
-                  ),
-                ),
-              ),
-            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),

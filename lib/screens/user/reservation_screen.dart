@@ -1,5 +1,6 @@
 // screens/user/reservation_screen.dart
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../models/restaurant_model.dart';
 import '../../models/reservation_model.dart';
@@ -31,6 +32,7 @@ class ReservationScreen extends StatefulWidget {
 
 class _ReservationScreenState extends State<ReservationScreen> {
   final _formKey = GlobalKey<FormState>();
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _restaurantStream;
 
   // Form controllers
   final TextEditingController _nameController = TextEditingController();
@@ -57,8 +59,23 @@ class _ReservationScreenState extends State<ReservationScreen> {
   @override
   void initState() {
     super.initState();
+    _restaurantStream = FirebaseFirestore.instance
+        .collection('restaurants')
+        .doc(widget.restaurant.id)
+        .snapshots();
     AnalyticsService.logScreenView('reservation_screen');
     _selectedPromo = widget.selectedPromo;
+  }
+
+  @override
+  void didUpdateWidget(covariant ReservationScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.restaurant.id != widget.restaurant.id) {
+      _restaurantStream = FirebaseFirestore.instance
+          .collection('restaurants')
+          .doc(widget.restaurant.id)
+          .snapshots();
+    }
   }
 
   double get _subtotal {
@@ -98,8 +115,14 @@ class _ReservationScreenState extends State<ReservationScreen> {
       _dateController.text = _formatDate(_selectedDate!);
     }
     if (_selectedTime != null) {
-      _timeController.text = _selectedTime!.format(context);
+      _timeController.text = _formatTime(_selectedTime!);
     }
+  }
+
+  String _formatTime(TimeOfDay time) {
+    final hour = time.hour.toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   void _loadUserData() {
@@ -117,6 +140,67 @@ class _ReservationScreenState extends State<ReservationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _restaurantStream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _buildReservationUnavailableScreen(
+            statusCouldNotBeLoaded: true,
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            snapshot.data == null) {
+          return _buildReservationLoadingScreen();
+        }
+
+        final restaurantSnapshot = snapshot.data;
+        final acceptsReservations = restaurantSnapshot == null
+            ? widget.restaurant.acceptsReservations
+            : restaurantSnapshot.exists &&
+                  restaurantSnapshot.data()?['acceptsReservations'] == true;
+        if (!acceptsReservations) {
+          return _buildReservationUnavailableScreen();
+        }
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            title: const Text('Reservasi Tempat'),
+            backgroundColor: Colors.white,
+            elevation: 0,
+            foregroundColor: Colors.black,
+          ),
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildRestaurantInfo(),
+                        const SizedBox(height: 24),
+                        _buildReservationForm(),
+                        const SizedBox(height: 24),
+                        _buildMenuSelection(),
+                        const SizedBox(height: 24),
+                        if (_selectedMenus.isNotEmpty) _buildSelectedMenus(),
+                        const SizedBox(height: 24),
+                        if (_selectedMenus.isNotEmpty)
+                          _buildPaymentInfoNote(),
+                        const SizedBox(height: 32),
+                        _buildSubmitButton(),
+                      ],
+                    ),
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildReservationLoadingScreen() {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -125,46 +209,76 @@ class _ReservationScreenState extends State<ReservationScreen> {
         elevation: 0,
         foregroundColor: Colors.black,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Restaurant Info
-                    _buildRestaurantInfo(),
+      body: const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Memeriksa status reservasi...'),
+          ],
+        ),
+      ),
+    );
+  }
 
-                    const SizedBox(height: 24),
-
-                    // Reservation Form
-                    _buildReservationForm(),
-
-                    const SizedBox(height: 24),
-
-                    // Menu Selection
-                    _buildMenuSelection(),
-
-                    const SizedBox(height: 24),
-
-                    // Selected Menus Summary
-                    if (_selectedMenus.isNotEmpty) _buildSelectedMenus(),
-
-                    const SizedBox(height: 24),
-
-                    // Info: Pembayaran setelah approved
-                    if (_selectedMenus.isNotEmpty) _buildPaymentInfoNote(),
-
-                    const SizedBox(height: 32),
-
-                    // Submit Button
-                    _buildSubmitButton(),
-                  ],
+  Widget _buildReservationUnavailableScreen({
+    bool statusCouldNotBeLoaded = false,
+  }) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: const Text('Reservasi Tempat'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        foregroundColor: Colors.black,
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                statusCouldNotBeLoaded
+                    ? Icons.cloud_off_outlined
+                    : Icons.event_busy_outlined,
+                size: 56,
+                color: Colors.grey[500],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                statusCouldNotBeLoaded
+                    ? 'Status reservasi tidak dapat dimuat'
+                    : 'Reservasi belum tersedia',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                statusCouldNotBeLoaded
+                    ? 'Periksa koneksi internet, lalu coba buka kembali halaman ini.'
+                    : '${widget.restaurant.name} tidak menerima reservasi melalui Nyam! Makan saat ini.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey[700]),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Kembali ke detail restoran'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryOrange,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -972,11 +1086,19 @@ class _ReservationScreenState extends State<ReservationScreen> {
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: _selectedTime ?? const TimeOfDay(hour: 19, minute: 0),
+      initialEntryMode: TimePickerEntryMode.input,
+      helpText: 'Masukkan waktu reservasi (24 jam)',
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       setState(() {
         _selectedTime = picked;
-        _timeController.text = picked.format(context);
+        _timeController.text = _formatTime(picked);
       });
     }
   }
@@ -1182,8 +1304,15 @@ class _ReservationScreenState extends State<ReservationScreen> {
             ],
           ),
         );
-      } else {
-        throw Exception(reservationProvider.error ?? 'Gagal membuat reservasi');
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              reservationProvider.error ?? 'Gagal membuat reservasi.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
