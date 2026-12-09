@@ -8,6 +8,7 @@ import 'restaurant_management_screen.dart';
 import 'user_management_screen.dart';
 import 'user_list_screen.dart';
 import 'verification_screen.dart';
+import 'premium_management_screen.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../models/restaurant_model.dart';
 import '../../providers/notification_provider.dart';
@@ -487,6 +488,35 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     ),
                   );
                 },
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildManagementSection(
+            'Manajemen Premium',
+            Icons.workspace_premium,
+            Colors.orange.shade800,
+            [
+              _buildManagementItem(
+                'Resto Premium & Boost',
+                'Atur QRIS, verifikasi pembayaran, dan lihat boost aktif',
+                Icons.campaign,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const PremiumManagementScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PremiumManagementScreen(),
+                ),
               );
             },
           ),

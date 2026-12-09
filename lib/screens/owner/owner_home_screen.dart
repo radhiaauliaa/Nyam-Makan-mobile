@@ -15,6 +15,7 @@ import 'manage_reservation_screen.dart';
 import 'view_reviews_screen.dart';
 import 'payment_settings_screen.dart';
 import 'manage_promo_screen.dart';
+import 'premium_owner_screen.dart';
 import '../../providers/notification_provider.dart';
 import '../../services/fcm_service.dart';
 import '../../services/analytics_service.dart';
@@ -354,6 +355,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                     _buildRestaurantInfoCardNew(restaurant),
                     const SizedBox(height: 24),
 
+                    _buildPremiumEntry(context, restaurant),
+                    const SizedBox(height: 24),
+
                     // Action Buttons
                     _buildActionButtonsNew(context),
                   ],
@@ -364,6 +368,70 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         ),
       ),
       bottomNavigationBar: _buildBottomNavBar(0),
+    );
+  }
+
+  Widget _buildPremiumEntry(BuildContext context, Restaurant restaurant) {
+    final isPremiumActive =
+        restaurant.boostUntil?.isAfter(DateTime.now()) ?? false;
+    final canUsePremium = restaurant.status == 'verified';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.lightOrange),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.workspace_premium,
+            color: AppColors.darkOrange,
+            size: 30,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Premium & Boost',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  !canUsePremium
+                      ? 'Tersedia setelah resto terverifikasi'
+                      : isPremiumActive
+                      ? 'Boost aktif untuk ${restaurant.name}'
+                      : 'Promosikan resto agar lebih mudah ditemukan',
+                  style: const TextStyle(color: Colors.black54, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Buka Premium & Boost',
+            icon: const Icon(
+              Icons.arrow_forward_ios,
+              color: AppColors.primaryOrange,
+              size: 18,
+            ),
+            onPressed: canUsePremium
+                ? () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            PremiumOwnerScreen(restaurant: restaurant),
+                      ),
+                    );
+                  }
+                : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -1034,7 +1102,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         children: [
           Icon(
             icon,
-            color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.5),
+            color: isSelected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.5),
             size: 24,
           ),
           const SizedBox(height: 4),
@@ -1042,7 +1112,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             label,
             style: TextStyle(
               fontSize: 12,
-              color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.5),
+              color: isSelected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.5),
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),
           ),

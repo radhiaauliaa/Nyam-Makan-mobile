@@ -30,6 +30,8 @@ class Restaurant {
   final String? license;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  // Managed outside owner restaurant edits; intentionally omitted from toMap().
+  final DateTime? boostUntil;
 
   // Payment info for reservations
   final String? accountName; // Nama pemilik rekening
@@ -68,6 +70,7 @@ class Restaurant {
     this.license,
     this.createdAt,
     this.updatedAt,
+    this.boostUntil,
     this.accountName,
     this.accountNumber,
     this.bankName,
@@ -154,6 +157,9 @@ class Restaurant {
       updatedAt: map['updatedAt'] is Timestamp
           ? (map['updatedAt'] as Timestamp).toDate()
           : null,
+      boostUntil: map['boostUntil'] is Timestamp
+          ? (map['boostUntil'] as Timestamp).toDate()
+          : DateTime.tryParse(map['boostUntil']?.toString() ?? ''),
       accountName: map['accountName'],
       accountNumber: map['accountNumber'],
       bankName: map['bankName'],
@@ -304,6 +310,7 @@ class Restaurant {
     String? license,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? boostUntil,
     String? accountName,
     String? accountNumber,
     String? bankName,
@@ -336,6 +343,7 @@ class Restaurant {
       license: license ?? this.license,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      boostUntil: boostUntil ?? this.boostUntil,
       accountName: accountName ?? this.accountName,
       accountNumber: accountNumber ?? this.accountNumber,
       bankName: bankName ?? this.bankName,
