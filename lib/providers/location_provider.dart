@@ -73,8 +73,7 @@ class LocationProvider with ChangeNotifier {
 
   bool _isUsablePosition(Position? position) {
     if (position == null) return false;
-    if (position.latitude.abs() < 0.0001 &&
-        position.longitude.abs() < 0.0001) {
+    if (position.latitude.abs() < 0.0001 && position.longitude.abs() < 0.0001) {
       return false;
     }
     return position.latitude >= -90 &&
@@ -171,6 +170,7 @@ class LocationProvider with ChangeNotifier {
       license: restaurant.license,
       createdAt: restaurant.createdAt,
       updatedAt: restaurant.updatedAt,
+      boostUntil: restaurant.boostUntil,
       accountName: restaurant.accountName,
       accountNumber: restaurant.accountNumber,
       bankName: restaurant.bankName,

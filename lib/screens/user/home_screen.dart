@@ -1,5 +1,6 @@
 // screens/user/home_screen.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import '../../models/restaurant_model.dart';
 import '../../providers/restaurant_provider.dart';
@@ -108,6 +109,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final allRestaurants = locationProvider.updateRestaurantsDistanceAndTime(
       restaurantProvider.restaurants,
     );
+    final now = DateTime.now();
+    final activeBoosts =
+        allRestaurants
+            .where((restaurant) => restaurant.boostUntil?.isAfter(now) ?? false)
+            .toList()
+          ..sort((a, b) => a.distance.compareTo(b.distance));
+    final boostedRestaurants = activeBoosts.isNotEmpty
+        ? activeBoosts
+        : kDebugMode
+        ? allRestaurants.take(3).toList()
+        : const <Restaurant>[];
+    final isSponsoredDemo =
+        activeBoosts.isEmpty && boostedRestaurants.isNotEmpty;
 
     return Scaffold(
       backgroundColor: const Color(0xFFEEEEEE),
@@ -123,6 +137,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (boostedRestaurants.isNotEmpty) ...[
+                      _buildSponsoredSection(
+                        boostedRestaurants,
+                        isDemo: isSponsoredDemo,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     _buildPromoSection(context, popularRestaurants),
                     const SizedBox(height: 24),
                     _buildPopularSection(allRestaurants),
@@ -299,6 +320,53 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildSearchBar(BuildContext context) {
     // Tidak digunakan lagi karena sudah ada di header
     return const SizedBox.shrink();
+  }
+
+  Widget _buildSponsoredSection(
+    List<Restaurant> restaurants, {
+    required bool isDemo,
+  }) {
+    final sponsoredRestaurants = restaurants.take(3).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Rekomendasi Resto',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.lightOrange,
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                isDemo ? 'Iklan · Demo' : 'Iklan',
+                style: const TextStyle(
+                  color: AppColors.darkOrange,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 180,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: sponsoredRestaurants.length,
+            itemBuilder: (context, index) =>
+                _buildPopularCard(context, sponsoredRestaurants[index]),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildPromoSection(
