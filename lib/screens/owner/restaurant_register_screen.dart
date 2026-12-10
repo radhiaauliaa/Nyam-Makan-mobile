@@ -148,6 +148,11 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
                             'Jam Buka',
                             '08:00',
                             Icons.access_time,
+                            readOnly: true,
+                            onTap: () => _selectOperatingTime(
+                              _openTimeController,
+                              const TimeOfDay(hour: 8, minute: 0),
+                            ),
                             validator: (value) {
                               if (value == null || value.isEmpty) {
                                 return 'Jam buka harus diisi';
@@ -163,6 +168,11 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
                             'Jam Tutup',
                             '22:00',
                             Icons.access_time,
+                            readOnly: true,
+                            onTap: () => _selectOperatingTime(
+                              _closeTimeController,
+                              const TimeOfDay(hour: 22, minute: 0),
+                            ),
                             validator: (value) {
                               if (value == null || value.isEmpty) {
                                 return 'Jam tutup harus diisi';
@@ -295,6 +305,8 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
     TextInputType? keyboardType,
     int maxLines = 1,
     String? Function(String?)? validator,
+    bool readOnly = false,
+    VoidCallback? onTap,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -310,28 +322,30 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
             controller: controller,
             keyboardType: keyboardType,
             maxLines: maxLines,
+            readOnly: readOnly,
+            onTap: onTap,
             validator: validator,
             decoration: InputDecoration(
               hintText: hint,
-              prefixIcon: Icon(icon),
+              prefixIcon: Icon(icon, color: AppColors.primaryOrange),
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(30),
                 borderSide: const BorderSide(
                   color: AppColors.primaryOrange,
-                  width: 1.5,
+                  width: 2,
                 ),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(30),
                 borderSide: const BorderSide(
                   color: AppColors.primaryOrange,
-                  width: 1.5,
+                  width: 2,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(30),
                 borderSide: const BorderSide(
                   color: AppColors.primaryOrange,
                   width: 2,
@@ -342,6 +356,39 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _selectOperatingTime(
+    TextEditingController controller,
+    TimeOfDay initialTime,
+  ) async {
+    final selectedTime = await showTimePicker(
+      context: context,
+      initialTime: controller.text.isEmpty
+          ? initialTime
+          : _parseTime(controller.text) ?? initialTime,
+      initialEntryMode: TimePickerEntryMode.dial,
+      helpText: 'Pilih waktu (format 24 jam)',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (selectedTime == null || !mounted) return;
+    controller.text =
+        '${selectedTime.hour.toString().padLeft(2, '0')}:'
+        '${selectedTime.minute.toString().padLeft(2, '0')}';
+  }
+
+  TimeOfDay? _parseTime(String value) {
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null || hour > 23 || minute > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: hour, minute: minute);
   }
 
   Widget _buildLocationSection() {
@@ -925,44 +972,68 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
     if (source == null) return;
 
     try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
-        imageQuality: 80,
-      );
+      final List<XFile> pickedFiles;
+      if (source == ImageSource.gallery) {
+        pickedFiles = await _picker.pickMultiImage(imageQuality: 80);
+      } else {
+        final pickedFile = await _picker.pickImage(
+          source: source,
+          imageQuality: 80,
+        );
+        pickedFiles = pickedFile == null ? [] : [pickedFile];
+      }
 
-      if (pickedFile == null) return;
+      if (pickedFiles.isEmpty) return;
+      final remainingSlots = 3 - _selectedImageLinks.length;
+      if (remainingSlots <= 0) {
+        _showError('Maksimal 3 foto restoran dapat ditambahkan.');
+        return;
+      }
+      final filesToUpload = pickedFiles.take(remainingSlots).toList();
 
       setState(() {
         _isUploadingImages = true;
       });
 
-      final imageFile = File(pickedFile.path);
-      final uploadedUrl = await CloudinaryService.uploadImage(
-        imageFile,
-        folder: 'restaurants',
-      );
+      final uploadedUrls = <String>[];
+      var failedUploads = false;
+      for (final pickedFile in filesToUpload) {
+        final uploadedUrl = await CloudinaryService.uploadImage(
+          File(pickedFile.path),
+          folder: 'restaurants',
+        );
+        if (uploadedUrl == null) {
+          failedUploads = true;
+        } else {
+          uploadedUrls.add(uploadedUrl);
+        }
+      }
 
-      if (uploadedUrl != null) {
-        setState(() {
-          _selectedImageLinks.add(uploadedUrl);
-          if (_selectedImageLinks.length > 3) {
-            _selectedImageLinks = _selectedImageLinks.sublist(0, 3);
-          }
-          _isUploadingImages = false;
-        });
+      if (!mounted) return;
+      setState(() {
+        _selectedImageLinks.addAll(uploadedUrls);
+        _isUploadingImages = false;
+      });
 
-        _showSuccess('Gambar berhasil diupload');
+      if (failedUploads) {
+        _showError(
+          uploadedUrls.isEmpty
+              ? 'Foto gagal diunggah. Periksa koneksi lalu coba lagi.'
+              : 'Sebagian foto berhasil diunggah. Coba unggah kembali foto yang belum masuk.',
+        );
+      } else if (pickedFiles.length > filesToUpload.length) {
+        _showSuccess(
+          '${filesToUpload.length} foto berhasil diunggah. Maksimal 3 foto restoran.',
+        );
       } else {
-        setState(() {
-          _isUploadingImages = false;
-        });
-        _showError('Gagal upload gambar');
+        _showSuccess('${uploadedUrls.length} foto berhasil diunggah.');
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isUploadingImages = false;
       });
-      _showError('Error: $e');
+      _showError(_friendlyError(e));
     }
   }
 
@@ -1052,7 +1123,7 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
       setState(() {
         _isUploadingLicense = false;
       });
-      _showError('Error: $e');
+      _showError(_friendlyError(e));
     }
   }
 
@@ -1142,7 +1213,7 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
       setState(() {
         _isUploadingQRIS = false;
       });
-      _showError('Error: $e');
+      _showError(_friendlyError(e));
     }
   }
 
@@ -1294,10 +1365,14 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
           ),
         );
       } else {
-        _showError(restaurantProvider.error ?? 'Gagal mendaftarkan resto');
+        _showError(
+          restaurantProvider.error == null
+              ? 'Pendaftaran gagal diproses. Silakan coba lagi.'
+              : _friendlyError(restaurantProvider.error!),
+        );
       }
     } catch (e) {
-      _showError('Gagal mendaftar: $e');
+      _showError(_friendlyError(e));
     } finally {
       setState(() {
         _isSubmitting = false;
@@ -1327,7 +1402,7 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
               const SizedBox(height: 16),
               Text(
                 message,
-                style: TextStyle(fontSize: 14, color: AppColors.primaryOrange),
+                style: const TextStyle(fontSize: 14, color: Colors.black87),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
@@ -1354,6 +1429,20 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
         ),
       ),
     );
+  }
+
+  String _friendlyError(Object error) {
+    final detail = error.toString().toLowerCase();
+    if (detail.contains('network') || detail.contains('unavailable')) {
+      return 'Koneksi sedang bermasalah. Periksa internet Anda, lalu coba lagi.';
+    }
+    if (detail.contains('permission-denied')) {
+      return 'Akses gagal. Pastikan Anda login dengan akun yang benar.';
+    }
+    if (detail.contains('cloudinary') || detail.contains('upload')) {
+      return 'Foto gagal diunggah. Periksa koneksi lalu coba lagi.';
+    }
+    return 'Terjadi kendala saat mendaftar. Periksa kembali data Anda dan coba lagi.';
   }
 
   void _showSuccess(String message) {
@@ -1448,7 +1537,7 @@ class RegistrationSuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               const Text(
-                'Tim Nyam! Makaan akan segera konfirmasi dan tinjau lokasi. Harap Tunggu, Ya!',
+                'Pendaftaran restoran Anda berhasil dikirim dan sedang menunggu verifikasi admin. Anda dapat melihat statusnya di halaman pemilik restoran.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16, color: Colors.grey),
               ),
@@ -1470,7 +1559,7 @@ class RegistrationSuccessScreen extends StatelessWidget {
                     vertical: 16,
                   ),
                 ),
-                child: const Text('Kembali ke Home'),
+                child: const Text('Lihat Status Pendaftaran'),
               ),
             ],
           ),

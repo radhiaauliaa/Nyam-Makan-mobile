@@ -1,4 +1,6 @@
 // services/fcm_service.dart
+import 'dart:async';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,6 +10,8 @@ class FCMService {
       FirebaseMessaging.instance;
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
+  static StreamSubscription<String>? _tokenRefreshSubscription;
+  static String? _tokenOwnerId;
 
   // Initialize FCM
   static Future<void> initialize() async {
@@ -38,6 +42,18 @@ class FCMService {
         print('Notification tapped: ${response.payload}');
       },
     );
+    final androidNotifications = _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    await androidNotifications?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'nyam_makanan_channel',
+        'Nyam Makanan Notifications',
+        description: 'Notifikasi dari aplikasi Nyam Makanan',
+        importance: Importance.high,
+      ),
+    );
 
     // Handle foreground messages
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
@@ -63,13 +79,70 @@ class FCMService {
     try {
       String? token = await getToken();
       if (token != null) {
-        await FirebaseFirestore.instance.collection('users').doc(userId).update(
-          {'fcmToken': token, 'updatedAt': Timestamp.now()},
-        );
+        if (_tokenOwnerId != null && _tokenOwnerId != userId) {
+          await _deleteTokenForUser(_tokenOwnerId!, token);
+        }
+        await FirebaseFirestore.instance.collection('users').doc(userId).set({
+          'fcmToken': token,
+          'updatedAt': Timestamp.now(),
+        }, SetOptions(merge: true));
+        await _saveDeviceToken(userId, token);
+        if (_tokenOwnerId != userId) {
+          await _tokenRefreshSubscription?.cancel();
+          _tokenOwnerId = userId;
+          _tokenRefreshSubscription = _firebaseMessaging.onTokenRefresh.listen(
+            (refreshedToken) => _saveRefreshedToken(userId, refreshedToken),
+          );
+        }
         print('✅ FCM token saved to Firestore');
       }
     } catch (e) {
       print('❌ Error saving FCM token: $e');
+    }
+  }
+
+  static Future<void> _saveDeviceToken(String userId, String token) async {
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(userId)
+        .collection('fcmTokens')
+        .doc(token)
+        .set({'token': token, 'updatedAt': Timestamp.now()});
+  }
+
+  static Future<void> _saveRefreshedToken(
+    String userId,
+    String token,
+  ) async {
+    try {
+      await _saveDeviceToken(userId, token);
+      await FirebaseFirestore.instance.collection('users').doc(userId).set({
+        'fcmToken': token,
+        'updatedAt': Timestamp.now(),
+      }, SetOptions(merge: true));
+    } catch (error) {
+      print('❌ Error refreshing FCM token: $error');
+    }
+  }
+
+  static Future<void> removeCurrentDeviceToken(String userId) async {
+    final token = await getToken();
+    if (token != null) await _deleteTokenForUser(userId, token);
+    if (_tokenOwnerId == userId) {
+      await _tokenRefreshSubscription?.cancel();
+      _tokenRefreshSubscription = null;
+      _tokenOwnerId = null;
+    }
+  }
+
+  static Future<void> _deleteTokenForUser(String userId, String token) async {
+    final userRef = FirebaseFirestore.instance.collection('users').doc(userId);
+    final tokenRef = userRef.collection('fcmTokens').doc(token);
+    final tokenSnapshot = await tokenRef.get();
+    if (tokenSnapshot.exists) await tokenRef.delete();
+    final userSnapshot = await userRef.get();
+    if (userSnapshot.data()?['fcmToken'] == token) {
+      await userRef.update({'fcmToken': FieldValue.delete()});
     }
   }
 
@@ -114,7 +187,7 @@ class FCMService {
     );
 
     await _localNotifications.show(
-      DateTime.now().millisecond,
+      DateTime.now().microsecondsSinceEpoch.remainder(1 << 31),
       title,
       body,
       notificationDetails,
@@ -229,9 +302,12 @@ class FCMService {
 
       // Save notification to Firestore untuk history
       await FirebaseFirestore.instance.collection('notifications').add({
+        'recipientId': userId,
+        'recipientType': 'user',
         'userId': userId,
         'title': title,
         'body': body,
+        'message': body,
         'type': type,
         'isRead': false,
         'createdAt': Timestamp.now(),

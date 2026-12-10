@@ -33,6 +33,26 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  Future<bool> _isRejectedRestaurantOwner(
+    String userId,
+    Map<String, dynamic> userData,
+  ) async {
+    final role = _normalizeRole(userData['role']?.toString() ?? '');
+    if (role != 'Pemilik Resto') return false;
+
+    final restaurantSnapshot = await _firestore
+        .collection('restaurants')
+        .where('ownerId', isEqualTo: userId)
+        .limit(1)
+        .get();
+    if (restaurantSnapshot.docs.isEmpty) return false;
+
+    final restaurant = restaurantSnapshot.docs.first.data();
+    return restaurant['status'] == 'rejected' &&
+        userData['suspendReason']?.toString().contains('Restoran ditolak') ==
+            true;
+  }
+
   // Muat user aktif saat app dibuka / rebuild
   Future<UserModel?> restoreSession() async {
     final currentUser = await _auth.authStateChanges().first;
@@ -129,34 +149,7 @@ class AuthProvider with ChangeNotifier {
       // CEK STATUS AKUN DULU SEBELUM LOGIN
       final userStatus = userData['status'] ?? 'active';
       if (userStatus == 'suspended') {
-        // Cek apakah ini pemilik resto yang ditolak
-
-        if (storedRole == 'Pemilik Resto') {
-          // Cari info resto untuk mendapatkan alasan penolakan
-          final restoSnapshot = await _firestore
-              .collection('restaurants')
-              .where('ownerId', isEqualTo: userId)
-              .limit(1)
-              .get();
-
-          String message =
-              'Akun Anda telah dinonaktifkan karena pengajuan restoran ditolak.';
-
-          if (restoSnapshot.docs.isNotEmpty) {
-            final restoData = restoSnapshot.docs.first.data();
-            final restoName = restoData['name'] ?? 'restoran Anda';
-            final restoStatus = restoData['status'] ?? '';
-
-            if (restoStatus == 'rejected') {
-              message =
-                  'Pengajuan restoran "$restoName" ditolak.\n\n' +
-                  'Akun Anda telah dinonaktifkan.\n\n' +
-                  'Silakan hubungi admin untuk informasi lebih lanjut: admin@nyammakan.com';
-            }
-          }
-
-          throw Exception(message);
-        } else {
+        if (!await _isRejectedRestaurantOwner(userId, userData)) {
           throw Exception(
             'Akun Anda telah ditangguhkan. Silakan hubungi admin.',
           );
@@ -308,6 +301,14 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     try {
       print('AuthProvider: Starting logout...');
+      final currentUserId = _user?.id ?? _auth.currentUser?.uid;
+      if (currentUserId != null) {
+        try {
+          await FCMService.removeCurrentDeviceToken(currentUserId);
+        } catch (e) {
+          print('Warning: Failed to remove device notification token: $e');
+        }
+      }
 
       // Reset state SEBELUM signOut
       _isLoading = false;
@@ -500,7 +501,11 @@ class AuthProvider with ChangeNotifier {
         // Cek apakah user ditangguhkan
         final userData = userDoc.data()!;
         final userStatus = userData['status'] ?? 'active';
-        if (userStatus == 'suspended') {
+        if (userStatus == 'suspended' &&
+            !await _isRejectedRestaurantOwner(
+              userCredential.user!.uid,
+              userData,
+            )) {
           await _auth.signOut();
           throw Exception(
             'Akun Anda telah ditangguhkan. Silakan hubungi admin.',
@@ -535,11 +540,34 @@ class AuthProvider with ChangeNotifier {
         await _auth.signOut();
       }
       _isLoading = false;
-      _error = e.toString();
+      final message = _friendlyGoogleSignInError(e);
+      _error = message;
       notifyListeners();
       print('Google Sign-In Error: $e');
-      throw Exception('Google Sign-In failed: $e');
+      throw Exception(message);
     }
+  }
+
+  String _friendlyGoogleSignInError(Object error) {
+    if (error is FirebaseAuthException) {
+      return _getLoginAuthErrorMessage(error.code);
+    }
+    if (error is FirebaseException) {
+      if (error.code == 'unavailable' ||
+          error.code == 'deadline-exceeded' ||
+          error.code == 'network-request-failed') {
+        return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi.';
+      }
+    }
+
+    final detail = error.toString().toLowerCase();
+    if (detail.contains('belum terdaftar')) {
+      return 'Akun belum terdaftar. Silakan daftar terlebih dahulu.';
+    }
+    if (detail.contains('cancel')) {
+      return 'Login Google dibatalkan. Anda dapat mencoba lagi kapan saja.';
+    }
+    return 'Login dengan Google gagal. Silakan coba lagi atau gunakan metode login lain.';
   }
 
   // Get Google account email only (for registration form)

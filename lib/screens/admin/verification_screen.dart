@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../services/user_service.dart';
 import '../../services/email_service.dart';
+import '../../services/notification_service.dart';
 import '../../models/user_model.dart';
 import '../../models/restaurant_model.dart';
 import '../../utils/theme.dart';
@@ -132,6 +133,12 @@ class _VerificationScreenState extends State<VerificationScreen> {
       'description': restaurant.description,
       'images': restaurant.images,
       'licenseUrl': restaurant.license,
+      'status': restaurant.status,
+      'rejectionReason': restaurant.rejectionReason,
+      'rejectionReasonCode': restaurant.rejectionReasonCode,
+      'rejectionCount': restaurant.rejectionCount,
+      'appealMessage': restaurant.appealMessage,
+      'appealStatus': restaurant.appealStatus,
       'submissionDate': _formatDate(restaurant.createdAt ?? DateTime.now()),
     };
   }
@@ -226,6 +233,10 @@ Widget build(BuildContext context) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildRestaurantHeader(),
+              if (widget.restaurant['status'] == 'appeal_pending') ...[
+                const SizedBox(height: 16),
+                _buildAppealNotice(),
+              ],
               const SizedBox(height: 24),
               _buildVerificationChecklist(),
               const SizedBox(height: 24),
@@ -297,6 +308,30 @@ Widget build(BuildContext context) {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAppealNotice() {
+    final message = widget.restaurant['appealMessage']?.toString() ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.blue.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Sanggahan Pemilik',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          Text(message.isEmpty ? 'Pemilik belum mengisi sanggahan.' : message),
         ],
       ),
     );
@@ -599,7 +634,11 @@ Widget build(BuildContext context) {
                       strokeWidth: 2,
                     ),
                   )
-                : const Text('Verifikasi'),
+                : Text(
+                    widget.restaurant['status'] == 'appeal_pending'
+                        ? 'Setujui Banding'
+                        : 'Verifikasi',
+                  ),
           ),
         ),
       ],
@@ -687,6 +726,13 @@ Widget build(BuildContext context) {
     if (success) {
       final ownerId = widget.restaurant['ownerId']?.toString() ?? '';
       final restaurantName = widget.restaurant['name']?.toString() ?? '';
+      if (ownerId.isNotEmpty) {
+        await NotificationService().notifyRestaurantApproved(
+          ownerId,
+          restaurantName,
+          id,
+        );
+      }
 
       print('Restaurant approved');
 
@@ -794,56 +840,111 @@ Widget build(BuildContext context) {
   }
 }
 
-// REPLACE method _rejectRestaurant dengan ini:
-
 void _rejectRestaurant() {
-  TextEditingController reasonController = TextEditingController();
+  final detailController = TextEditingController();
+  const reasonLabels = {
+    'location_unverified': 'Lokasi tidak ditemukan atau tidak dapat diverifikasi',
+    'data_invalid': 'Data tidak valid atau diduga palsu',
+    'incomplete_information': 'Informasi atau berkas belum lengkap',
+    'other': 'Alasan lainnya',
+  };
+  var selectedReasonCode = 'location_unverified';
 
   showDialog(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Tolak Restoran'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('Alasan penolakan:'),
-          const SizedBox(height: 8),
-          TextField(
-            controller: reasonController,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'Jelaskan alasan penolakan...',
-              border: OutlineInputBorder(),
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: Text(
+          widget.restaurant['status'] == 'appeal_pending'
+              ? 'Tinjau Banding'
+              : 'Tolak Restoran',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Pilih alasan penolakan:'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: selectedReasonCode,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+              ),
+              items: reasonLabels.entries
+                  .map(
+                    (entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value, maxLines: 2),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setDialogState(() => selectedReasonCode = value);
+                }
+              },
             ),
+            if (selectedReasonCode == 'incomplete_information' ||
+                selectedReasonCode == 'other') ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: detailController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Jelaskan informasi atau berkas yang perlu diperbaiki',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => _handleRejection(
+              selectedReasonCode,
+              detailController.text,
+            ),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Tolak'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          onPressed: () => _handleRejection(reasonController.text),
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-          child: const Text('Tolak'),
-        ),
-      ],
     ),
-  );
+  ).whenComplete(detailController.dispose);
 }
 
-void _handleRejection(String reason) async {
-  if (reason.isEmpty) {
+String _rejectionReasonLabel(String code) {
+  switch (code) {
+    case 'location_unverified':
+      return 'Lokasi tidak ditemukan atau tidak dapat diverifikasi';
+    case 'data_invalid':
+      return 'Data tidak valid atau diduga palsu';
+    case 'incomplete_information':
+      return 'Informasi atau berkas belum lengkap';
+    default:
+      return 'Alasan lainnya';
+  }
+}
+
+void _handleRejection(String reasonCode, String detail) async {
+  final needsDetail =
+      reasonCode == 'incomplete_information' || reasonCode == 'other';
+  if (needsDetail && detail.trim().isEmpty) {
     _scaffoldKey.currentState?.showSnackBar(
       const SnackBar(
-        content: Text('Harap isi alasan penolakan'),
+        content: Text('Tambahkan keterangan agar pemilik tahu yang perlu diperbaiki.'),
         backgroundColor: Colors.red,
       ),
     );
     return;
   }
 
+  final reason = needsDetail
+      ? '${_rejectionReasonLabel(reasonCode)}: ${detail.trim()}'
+      : _rejectionReasonLabel(reasonCode);
   Navigator.pop(context); // Close dialog
   
   if (_isVerifying) return; // Prevent double tap
@@ -858,6 +959,7 @@ void _handleRejection(String reason) async {
       id,
       'rejected',
       reason: reason,
+      reasonCode: reasonCode,
     );
 
     if (!mounted) return;
@@ -865,10 +967,17 @@ void _handleRejection(String reason) async {
     if (success) {
       final ownerId = widget.restaurant['ownerId']?.toString() ?? '';
       final restaurantName = widget.restaurant['name']?.toString() ?? '';
-
-      print('Restaurant rejected');
+      final rejectionCount =
+          ((widget.restaurant['rejectionCount'] as num?)?.toInt() ?? 0) + 1;
 
       if (ownerId.isNotEmpty) {
+        await NotificationService().notifyRestaurantRejected(
+          ownerId: ownerId,
+          restaurantName: restaurantName,
+          restaurantId: id,
+          reason: reason,
+          rejectionCount: rejectionCount,
+        );
         try {
           final userService = UserService();
           final ownerData = await userService.getUserById(ownerId);
@@ -877,9 +986,6 @@ void _handleRejection(String reason) async {
             final ownerEmail = ownerData.email;
             final ownerName = ownerData.username;
             final ownerPhone = ownerData.phone ?? '';
-
-            print('Suspending account...');
-            await _suspendOwnerAccount(ownerId);
 
             print('Sending email...');
             await EmailService.sendRestaurantRejectedEmail(
@@ -1331,21 +1437,4 @@ Kontak: $adminEmail''';
     );
   }
 
-  // TAMBAHKAN method untuk suspend owner account
-
-  Future<void> _suspendOwnerAccount(String ownerId) async {
-    try {
-      print('Suspending owner account: $ownerId');
-
-      await FirebaseFirestore.instance.collection('users').doc(ownerId).update({
-        'status': 'suspended',
-        'suspendedAt': FieldValue.serverTimestamp(),
-        'suspendReason': 'Restoran ditolak - akun dinonaktifkan',
-      });
-
-      print('Owner account suspended successfully');
-    } catch (e) {
-      print('Error suspending owner account: $e');
-    }
-  }
 }

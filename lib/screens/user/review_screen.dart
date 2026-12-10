@@ -5,7 +5,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/restaurant_model.dart';
 import '../../models/review_model.dart';
 import '../../providers/auth_provider.dart';
-import '../../widgets/menu_item_card.dart';
 import '../../services/notification_service.dart';
 import '../../services/report_service.dart';
 import '../../services/review_service.dart';
@@ -234,7 +233,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             children: _selectedMenus.map((menu) {
               return Chip(
                 label: Text(menu),
-                backgroundColor: AppColors.primaryOrange.withValues(alpha: 0.1),
+                backgroundColor: Colors.grey.shade100,
                 onDeleted: () {
                   setState(() {
                     _selectedMenus.remove(menu);
@@ -509,13 +508,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
     final menus = menuSnapshot.docs.map((doc) {
       final data = doc.data();
+      final rawImages = data['images'];
+      final imageUrl =
+          data['imageUrl']?.toString() ??
+          data['image']?.toString() ??
+          (rawImages is List && rawImages.isNotEmpty
+              ? rawImages.first.toString()
+              : '');
       return {
         'id': doc.id,
         'name': data['name'] ?? '',
         'price': (data['price'] ?? 0).toDouble(),
         'description': data['description'] ?? '',
         'category': data['category'] ?? '',
-        'image': data['image'] ?? '',
+        'image': imageUrl,
       };
     }).toList();
 
@@ -525,6 +531,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -560,9 +567,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       children: selected.map((menuName) {
                         return Chip(
                           label: Text(menuName),
-                          backgroundColor: AppColors.primaryOrange.withValues(
-                            alpha: 0.1,
-                          ),
+                          backgroundColor: Colors.grey.shade100,
                           onDeleted: () {
                             setModalState(() {
                               selected.remove(menuName);
@@ -584,64 +589,104 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         final menu = menus[index];
                         final isSelected = selected.contains(menu['name']);
 
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            leading: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: Colors.grey[200],
-                                borderRadius: BorderRadius.circular(8),
-                                image:
-                                    menu['image'] != null &&
-                                        menu['image'].toString().isNotEmpty
-                                    ? DecorationImage(
-                                        image: NetworkImage(
-                                          menu['image'].toString(),
-                                        ),
-                                        fit: BoxFit.cover,
-                                      )
-                                    : null,
+                        final image = menu['image']?.toString() ?? '';
+                        return Column(
+                          children: [
+                            InkWell(
+                              onTap: () {
+                                setModalState(() {
+                                  if (isSelected) {
+                                    selected.remove(menu['name']);
+                                  } else {
+                                    selected.add(menu['name']);
+                                  }
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            menu['name']?.toString() ?? '',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          if ((menu['description']
+                                                  ?.toString()
+                                                  .isNotEmpty ??
+                                              false)) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              menu['description'].toString(),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: image.isEmpty
+                                          ? Container(
+                                              width: 64,
+                                              height: 64,
+                                              color: Colors.grey.shade100,
+                                              child: const Icon(
+                                                Icons.fastfood,
+                                                color: Colors.grey,
+                                              ),
+                                            )
+                                          : Image.network(
+                                              image,
+                                              width: 64,
+                                              height: 64,
+                                              fit: BoxFit.cover,
+                                              errorBuilder:
+                                                  (context, error, stackTrace) =>
+                                                  Container(
+                                                    width: 64,
+                                                    height: 64,
+                                                    color: Colors.grey.shade100,
+                                                    child: const Icon(
+                                                      Icons.fastfood,
+                                                      color: Colors.grey,
+                                                    ),
+                                                  ),
+                                            ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      isSelected
+                                          ? Icons.check_circle
+                                          : Icons.radio_button_unchecked,
+                                      color: isSelected
+                                          ? AppColors.primaryOrange
+                                          : Colors.grey,
+                                    ),
+                                  ],
+                                ),
                               ),
-                              child:
-                                  menu['image'] == null ||
-                                      menu['image'].toString().isEmpty
-                                  ? const Icon(
-                                      Icons.fastfood,
-                                      color: Colors.grey,
-                                      size: 20,
-                                    )
-                                  : null,
                             ),
-                            title: Text(
-                              menu['name'] ?? '',
-                              style: TextStyle(fontWeight: FontWeight.w500),
-                            ),
-                            subtitle: Text(
-                              menu['description']?.toString() ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: Icon(
-                              isSelected
-                                  ? Icons.check_circle
-                                  : Icons.radio_button_unchecked,
-                              color: isSelected
-                                  ? AppColors.primaryOrange
-                                  : Colors.grey,
-                            ),
-                            onTap: () {
-                              setModalState(() {
-                                if (isSelected) {
-                                  selected.remove(menu['name']);
-                                } else {
-                                  selected.add(menu['name']);
-                                }
-                              });
-                            },
-                          ),
+                            if (index < menus.length - 1)
+                              Divider(
+                                height: 1,
+                                color: Colors.grey.shade200,
+                              ),
+                          ],
                         );
                       },
                     ),

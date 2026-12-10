@@ -57,6 +57,14 @@ class MyApp extends StatelessWidget {
           primaryColor: AppColors.primaryOrange,
           colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primaryOrange),
           useMaterial3: true,
+          dialogTheme: const DialogThemeData(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.white,
+          ),
+          timePickerTheme: const TimePickerThemeData(
+            backgroundColor: Colors.white,
+            dialBackgroundColor: Color(0xFFF5F5F5),
+          ),
         ),
         home: const AuthLandingScreen(),
         navigatorObservers: [

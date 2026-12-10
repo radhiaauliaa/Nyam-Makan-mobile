@@ -26,6 +26,34 @@ class MenuService {
     return favoriteMenus.whereType<String>().toSet();
   }
 
+  Future<List<Menu>> getFavoriteMenus(String userId) async {
+    final favoriteMenuIds = (await getFavoriteMenuIds(userId)).toList();
+    if (favoriteMenuIds.isEmpty) return [];
+
+    final menusById = <String, Menu>{};
+    for (var start = 0; start < favoriteMenuIds.length; start += 30) {
+      final end = start + 30 < favoriteMenuIds.length
+          ? start + 30
+          : favoriteMenuIds.length;
+      final ids = favoriteMenuIds.sublist(start, end);
+      final snapshot = await _firestore
+          .collection('menus')
+          .where(FieldPath.documentId, whereIn: ids)
+          .get();
+      for (final document in snapshot.docs) {
+        menusById[document.id] = Menu.fromMap({
+          ...document.data(),
+          'id': document.id,
+        });
+      }
+    }
+
+    return favoriteMenuIds
+        .map((id) => menusById[id])
+        .whereType<Menu>()
+        .toList();
+  }
+
   Future<void> setMenuFavorite({
     required String userId,
     required String menuId,

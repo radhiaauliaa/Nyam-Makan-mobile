@@ -172,9 +172,9 @@ class NotificationService {
       recipientId: ownerId,
       recipientType: 'owner',
       type: NotificationModel.typePaymentReceived,
-      title: 'Pembayaran Baru Diterima!',
+      title: 'Menunggu Konfirmasi Pembayaran',
       message:
-          'Reservasi ID: $reservationId telah melakukan pembayaran. Harap segera dikonfirmasi untuk menyelesaikan proses reservasi.',
+          'Pelanggan telah mengirim bukti pembayaran untuk reservasi $reservationId. Silakan periksa bukti dan konfirmasi pembayaran agar reservasi segera diproses.',
       data: {'reservationId': reservationId},
     );
   }
@@ -243,6 +243,64 @@ class NotificationService {
       message: '$userName memberikan ulasan $rating⭐ untuk restoran Anda.',
       data: {'restaurantId': restaurantId},
     );
+  }
+
+  Future<void> notifyRestaurantApproved(
+    String ownerId,
+    String restaurantName,
+    String restaurantId,
+  ) async {
+    await createNotification(
+      recipientId: ownerId,
+      recipientType: 'owner',
+      type: NotificationModel.typeRestaurantApproved,
+      title: 'Pendaftaran Restoran Disetujui',
+      message:
+          'Restoran "$restaurantName" telah disetujui. Silakan login ulang untuk mulai mengelola restoran Anda.',
+      data: {'restaurantId': restaurantId},
+    );
+  }
+
+  Future<void> notifyRestaurantRejected({
+    required String ownerId,
+    required String restaurantName,
+    required String restaurantId,
+    required String reason,
+    required int rejectionCount,
+  }) async {
+    await createNotification(
+      recipientId: ownerId,
+      recipientType: 'owner',
+      type: NotificationModel.typeRestaurantRejected,
+      title: 'Permohonan Pendaftaran Restoran Ditolak',
+      message:
+          'Pendaftaran "$restaurantName" ditolak. Alasan: $reason${rejectionCount >= 2 ? ' Penolakan ini merupakan keputusan final.' : ''}',
+      data: {
+        'restaurantId': restaurantId,
+        'rejectionCount': rejectionCount,
+      },
+    );
+  }
+
+  Future<void> notifyRestaurantAppealSubmitted(
+    String restaurantId,
+    String restaurantName,
+  ) async {
+    final admins = await _firestore
+        .collection('users')
+        .where('role', isEqualTo: 'Admin')
+        .get();
+    for (final admin in admins.docs) {
+      await createNotification(
+        recipientId: admin.id,
+        recipientType: 'admin',
+        type: NotificationModel.typeAppealSubmitted,
+        title: 'Banding Penolakan Restoran Diajukan',
+        message:
+            'Pemilik "$restaurantName" mengajukan banding. Tinjau pengajuan restoran untuk melihat sanggahannya.',
+        data: {'restaurantId': restaurantId},
+      );
+    }
   }
 
   Future<void> notifyReviewReply(

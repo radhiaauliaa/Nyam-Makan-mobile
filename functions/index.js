@@ -1,10 +1,13 @@
 const { initializeApp } = require("firebase-admin/app");
+const { getMessaging } = require("firebase-admin/messaging");
 const {
   DocumentReference,
+  FieldValue,
   GeoPoint,
   Timestamp,
   getFirestore,
 } = require("firebase-admin/firestore");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 
@@ -477,6 +480,99 @@ exports.reviewPremiumRequest = onCall(
     });
 
     return { success: true };
+  },
+);
+
+exports.deliverNotificationToDevices = onDocumentCreated(
+  {
+    document: "notifications/{notificationId}",
+    region: "asia-southeast2",
+  },
+  async (event) => {
+    const notification = event.data?.data();
+    const recipientId = notification?.recipientId ?? notification?.userId;
+    const title = notification?.title;
+    const body = notification?.body ?? notification?.message;
+    if (
+      typeof recipientId !== "string" ||
+      recipientId.length === 0 ||
+      typeof title !== "string" ||
+      title.length === 0 ||
+      typeof body !== "string"
+    ) {
+      console.warn("Skipping notification without a valid recipient or text.");
+      return;
+    }
+
+    const userRef = firestore.collection("users").doc(recipientId);
+    const [userSnapshot, deviceTokens] = await Promise.all([
+      userRef.get(),
+      userRef.collection("fcmTokens").get(),
+    ]);
+    const tokensByValue = new Map(
+      deviceTokens.docs
+        .map((document) => ({
+          token: document.data().token,
+          ref: document.ref,
+        }))
+        .filter((entry) => typeof entry.token === "string")
+        .map((entry) => [entry.token, entry.ref]),
+    );
+    const legacyToken = userSnapshot.data()?.fcmToken;
+    if (typeof legacyToken === "string" && legacyToken.length > 0) {
+      tokensByValue.set(legacyToken, tokensByValue.get(legacyToken) ?? null);
+    }
+    const tokens = [...tokensByValue.keys()];
+    if (tokens.length === 0) {
+      console.info(`No registered device tokens for user ${recipientId}.`);
+      return;
+    }
+
+    const payloadData = Object.fromEntries(
+      Object.entries(notification.data ?? {})
+        .filter(([, value]) =>
+          ["string", "number", "boolean"].includes(typeof value),
+        )
+        .map(([key, value]) => [key, String(value)]),
+    );
+    const invalidTokens = [];
+    for (let offset = 0; offset < tokens.length; offset += 500) {
+      const tokenBatch = tokens.slice(offset, offset + 500);
+      const result = await getMessaging().sendEachForMulticast({
+        tokens: tokenBatch,
+        notification: { title, body },
+        data: {
+          ...payloadData,
+          type: String(notification.type ?? ""),
+          notificationId: event.params.notificationId,
+        },
+        android: {
+          priority: "high",
+          notification: { channelId: "nyam_makanan_channel" },
+        },
+        apns: { payload: { aps: { sound: "default" } } },
+      });
+
+      result.responses.forEach((response, index) => {
+        if (
+          !response.success &&
+          [
+            "messaging/invalid-registration-token",
+            "messaging/registration-token-not-registered",
+          ].includes(response.error?.code)
+        ) {
+          invalidTokens.push(tokenBatch[index]);
+        }
+      });
+    }
+
+    for (const token of invalidTokens) {
+      const tokenRef = tokensByValue.get(token);
+      if (tokenRef) await tokenRef.delete();
+      if (legacyToken === token) {
+        await userRef.update({ fcmToken: FieldValue.delete() });
+      }
+    }
   },
 );
 
