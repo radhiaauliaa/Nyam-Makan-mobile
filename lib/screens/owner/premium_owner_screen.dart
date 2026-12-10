@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/restaurant_model.dart';
 import '../../services/cloudinary_service.dart';
 import '../../services/premium_service.dart';
-import '../../utils/theme.dart';
 
 class PremiumOwnerScreen extends StatefulWidget {
   final Restaurant restaurant;
@@ -58,10 +58,32 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Gagal memuat informasi Premium: $error';
+        _error = _friendlyError(error, loading: true);
         _isLoading = false;
       });
     }
+  }
+
+  String _friendlyError(Object error, {bool loading = false}) {
+    if (error is FirebaseFunctionsException) {
+      if (error.code == 'not-found') {
+        return 'Layanan Premium belum tersedia di server. Admin perlu '
+            'men-deploy Cloud Functions ke region asia-southeast2.';
+      }
+      if (error.code == 'permission-denied') {
+        return 'Akun ini tidak memiliki izin untuk mengakses layanan Premium.';
+      }
+      if (error.code == 'failed-precondition') {
+        return error.message ?? 'Syarat Premium belum terpenuhi.';
+      }
+      if (error.code == 'unavailable') {
+        return 'Layanan Premium tidak dapat dijangkau. Periksa koneksi lalu coba lagi.';
+      }
+      return error.message ?? 'Terjadi kesalahan pada layanan Premium.';
+    }
+    return loading
+        ? 'Gagal memuat informasi Premium. Periksa koneksi lalu coba lagi.'
+        : 'Permintaan Premium gagal. Periksa koneksi lalu coba lagi.';
   }
 
   Future<void> _startTrial() async {
@@ -80,7 +102,9 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Free trial tidak dapat diaktifkan: $error'),
+          content: Text(
+            'Free trial tidak dapat diaktifkan: ${_friendlyError(error)}',
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -133,7 +157,7 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Pengajuan Premium gagal: $error'),
+          content: Text('Pengajuan Premium gagal: ${_friendlyError(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -174,7 +198,7 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
       backgroundColor: const Color(0xFFEEEEEE),
       appBar: AppBar(
         title: const Text('Premium & Boost'),
-        backgroundColor: AppColors.primaryOrange,
+        backgroundColor: const Color(0xFF31204F),
         foregroundColor: Colors.white,
       ),
       body: _isLoading
@@ -189,6 +213,8 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
                     const SizedBox(height: 16),
                   ],
                   _buildIntroCard(),
+                  const SizedBox(height: 16),
+                  _buildBenefitsCard(),
                   const SizedBox(height: 16),
                   if (isPremiumActive) ...[
                     _buildActiveCard(boostUntil),
@@ -258,6 +284,85 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
     );
   }
 
+  Widget _buildBenefitsCard() {
+    const benefits = [
+      (
+        Icons.campaign_outlined,
+        'Rekomendasi Resto',
+        'Resto berkesempatan tampil di bagian rekomendasi pada halaman pengguna.',
+      ),
+      (
+        Icons.ads_click,
+        'Label iklan yang transparan',
+        'Resto boost ditandai sebagai Iklan agar jelas bagi pengguna.',
+      ),
+      (
+        Icons.near_me_outlined,
+        'Urutan relevan dengan lokasi',
+        'Resto boost yang lebih dekat mendapat prioritas tampil lebih awal.',
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Benefit Premium',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          ...benefits.map(
+            (benefit) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(benefit.$1, color: const Color(0xFF503B78)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          benefit.$2,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          benefit.$3,
+                          style: const TextStyle(
+                            color: Colors.black54,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Text(
+            'Boost meningkatkan peluang dilihat, tetapi tidak menjamin posisi '
+            'pertama atau jumlah pesanan.',
+            style: TextStyle(
+              color: Colors.black54,
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildActiveCard(DateTime boostUntil) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -288,7 +393,11 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.lightOrange,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF31204F), Color(0xFF503B78)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -296,17 +405,28 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
         children: [
           const Text(
             'Coba gratis 7 hari',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 6),
-          const Text('Trial hanya tersedia satu kali untuk setiap resto.'),
+          const Text(
+            'Trial hanya tersedia satu kali untuk setiap resto.',
+            style: TextStyle(color: Colors.white70),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _isSubmitting || _premiumData == null
-                  ? null
-                  : _startTrial,
+              onPressed: _isSubmitting ? null : _startTrial,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFFD166),
+                foregroundColor: const Color(0xFF31204F),
+                disabledBackgroundColor: Colors.white24,
+                disabledForegroundColor: Colors.white60,
+              ),
               child: _isSubmitting
                   ? const SizedBox(
                       width: 18,
@@ -342,7 +462,7 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: selected ? AppColors.lightOrange : Colors.white,
+                color: selected ? const Color(0xFFF1ECF8) : Colors.white,
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
@@ -353,7 +473,7 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: selected
-                            ? AppColors.primaryOrange
+                            ? const Color(0xFF503B78)
                             : Colors.grey.shade300,
                       ),
                     ),
@@ -364,7 +484,7 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
                               ? Icons.radio_button_checked
                               : Icons.radio_button_unchecked,
                           color: selected
-                              ? AppColors.primaryOrange
+                              ? const Color(0xFF503B78)
                               : Colors.grey,
                         ),
                         const SizedBox(width: 10),
@@ -429,7 +549,7 @@ class _PremiumOwnerScreenState extends State<PremiumOwnerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Pembayaran manual',
+            'Pembayaran',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),

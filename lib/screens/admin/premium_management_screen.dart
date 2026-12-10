@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -45,10 +46,25 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Gagal memuat data Premium: $error';
+        _error = _friendlyError(error);
         _isLoading = false;
       });
     }
+  }
+
+  String _friendlyError(Object error) {
+    if (error is FirebaseFunctionsException) {
+      if (error.code == 'not-found') {
+        return 'Layanan Premium belum tersedia di server. Deploy Cloud '
+            'Functions ke region asia-southeast2 terlebih dahulu.';
+      }
+      if (error.code == 'permission-denied') {
+        return 'Akun admin belum memiliki akses Premium. Pastikan custom claim '
+            'admin sudah aktif dan token akun telah diperbarui.';
+      }
+      return error.message ?? 'Terjadi kesalahan pada layanan Premium.';
+    }
+    return 'Gagal memuat data Premium. Periksa koneksi lalu coba lagi.';
   }
 
   Future<void> _uploadQris() async {
@@ -82,7 +98,7 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengatur QRIS: $error'),
+          content: Text('Gagal mengatur QRIS: ${_friendlyError(error)}'),
           backgroundColor: Colors.red,
         ),
       );
@@ -114,7 +130,7 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memproses pengajuan: $error'),
+          content: Text('Gagal memproses pengajuan: ${_friendlyError(error)}'),
           backgroundColor: Colors.red,
         ),
       );

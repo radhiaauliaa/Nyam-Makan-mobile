@@ -915,6 +915,8 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
         bankName: _restaurant.bankName,
         qrisImageUrl: _restaurant.qrisImageUrl,
         isOpen: _restaurant.isOpen,
+        isOpenOverride: _restaurant.isOpenOverride,
+        timeZoneOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
         acceptsReservations: _restaurant.acceptsReservations,
       );
 

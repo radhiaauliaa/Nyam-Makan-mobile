@@ -41,6 +41,8 @@ class Restaurant {
 
   // Restaurant operation status
   final bool? isOpen;
+  final bool? isOpenOverride;
+  final int? timeZoneOffsetMinutes;
   final bool acceptsReservations;
 
   Restaurant({
@@ -76,6 +78,8 @@ class Restaurant {
     this.bankName,
     this.qrisImageUrl,
     this.isOpen,
+    this.isOpenOverride,
+    this.timeZoneOffsetMinutes,
     this.acceptsReservations = false,
   });
 
@@ -117,12 +121,14 @@ class Restaurant {
       openingHours = Map<String, dynamic>.from(map['openingHours']);
     }
 
-    final openTime =
-        map['openTime']?.toString() ?? openingHours?['open']?.toString() ?? '';
-    final closeTime =
-        map['closeTime']?.toString() ??
-        openingHours?['close']?.toString() ??
-        '';
+    final storedOpenTime = map['openTime']?.toString() ?? '';
+    final storedCloseTime = map['closeTime']?.toString() ?? '';
+    final openTime = storedOpenTime.trim().isNotEmpty
+        ? storedOpenTime
+        : openingHours?['open']?.toString() ?? '';
+    final closeTime = storedCloseTime.trim().isNotEmpty
+        ? storedCloseTime
+        : openingHours?['close']?.toString() ?? '';
 
     return Restaurant(
       id: map['id'] ?? '',
@@ -165,6 +171,14 @@ class Restaurant {
       bankName: map['bankName'],
       qrisImageUrl: map['qrisImageUrl'],
       isOpen: map['isOpen'] is bool ? map['isOpen'] as bool : null,
+      isOpenOverride: map.containsKey('isOpenOverride')
+          ? map['isOpenOverride'] is bool
+                ? map['isOpenOverride'] as bool
+                : null
+          : map['operatingStatusMode'] == 'manual' && map['isOpen'] is bool
+          ? map['isOpen'] as bool
+          : null,
+      timeZoneOffsetMinutes: (map['timeZoneOffsetMinutes'] as num?)?.toInt(),
       acceptsReservations: map['acceptsReservations'] == true,
     );
   }
@@ -234,6 +248,8 @@ class Restaurant {
       'bankName': bankName,
       'qrisImageUrl': qrisImageUrl,
       'isOpen': isOpen,
+      'isOpenOverride': isOpenOverride,
+      'timeZoneOffsetMinutes': timeZoneOffsetMinutes,
       'acceptsReservations': acceptsReservations,
     };
   }
@@ -241,6 +257,42 @@ class Restaurant {
   // Helper getter untuk kompatibilitas
   String get mainImageUrl =>
       imageUrl ?? (images.isNotEmpty ? images.first : '');
+
+  bool? get effectiveIsOpen {
+    return isOpenOverride ?? scheduledIsOpenAt(DateTime.now());
+  }
+
+  bool? scheduledIsOpenAt(DateTime now) {
+    final open = _parseMinutes(openTime);
+    final close = _parseMinutes(closeTime);
+    if (open == null || close == null) return null;
+
+    if (timeZoneOffsetMinutes == null) return null;
+    final restaurantLocalTime =
+        now.toUtc().add(Duration(minutes: timeZoneOffsetMinutes!));
+    final minuteOfDay =
+        restaurantLocalTime.hour * 60 + restaurantLocalTime.minute;
+    if (open == close) return null;
+    if (open < close) {
+      return minuteOfDay >= open && minuteOfDay < close;
+    }
+    return minuteOfDay >= open || minuteOfDay < close;
+  }
+
+  bool? isOpenAt(DateTime now) {
+    return isOpenOverride ?? scheduledIsOpenAt(now);
+  }
+
+  static int? _parseMinutes(String value) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(value.trim());
+    if (match == null) return null;
+    final hour = int.tryParse(match.group(1)!);
+    final minute = int.tryParse(match.group(2)!);
+    if (hour == null || minute == null || hour > 23 || minute > 59) {
+      return null;
+    }
+    return hour * 60 + minute;
+  }
 
   // Constructor untuk registrasi
   factory Restaurant.forRegistration({
@@ -281,6 +333,7 @@ class Restaurant {
       discount: 0,
       openTime: openingHours['open'] ?? '',
       closeTime: openingHours['close'] ?? '',
+      timeZoneOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
     );
   }
 
@@ -316,6 +369,8 @@ class Restaurant {
     String? bankName,
     String? qrisImageUrl,
     bool? isOpen,
+    bool? isOpenOverride,
+    int? timeZoneOffsetMinutes,
     bool? acceptsReservations,
   }) {
     return Restaurant(
@@ -349,6 +404,9 @@ class Restaurant {
       bankName: bankName ?? this.bankName,
       qrisImageUrl: qrisImageUrl ?? this.qrisImageUrl,
       isOpen: isOpen ?? this.isOpen,
+      isOpenOverride: isOpenOverride ?? this.isOpenOverride,
+      timeZoneOffsetMinutes:
+          timeZoneOffsetMinutes ?? this.timeZoneOffsetMinutes,
       acceptsReservations: acceptsReservations ?? this.acceptsReservations,
     );
   }

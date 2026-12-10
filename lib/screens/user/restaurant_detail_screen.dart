@@ -1,4 +1,6 @@
 // screens/user/restaurant_detail_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/restaurant_model.dart';
@@ -42,6 +44,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   final Set<String> _favoriteMenuIds = {};
   final Set<String> _menuFavoriteRequests = {};
   late Stream<DocumentSnapshot<Map<String, dynamic>>> _restaurantStream;
+  Timer? _operatingStatusTimer;
 
   int _getSafeRating(dynamic ratingValue) {
     if (ratingValue == null) return 0;
@@ -61,6 +64,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     AnalyticsService.logScreenView('restaurant_detail_screen');
     AnalyticsService.logViewRestaurant(widget.restaurant.id);
     _tabController = TabController(length: 3, vsync: this);
+    if (widget.restaurant.isOpenOverride == null) {
+      _operatingStatusTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
     _tabController.addListener(_trackMenuTabView);
     AnalyticsService.logViewMenu(widget.restaurant.id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -82,6 +90,18 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
           .collection('restaurants')
           .doc(widget.restaurant.id)
           .snapshots();
+    }
+    if (oldWidget.restaurant.id != widget.restaurant.id ||
+        oldWidget.restaurant.isOpenOverride !=
+            widget.restaurant.isOpenOverride ||
+        oldWidget.restaurant.timeZoneOffsetMinutes !=
+            widget.restaurant.timeZoneOffsetMinutes) {
+      _operatingStatusTimer?.cancel();
+      if (widget.restaurant.isOpenOverride == null) {
+        _operatingStatusTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+          if (mounted) setState(() {});
+        });
+      }
     }
   }
 
@@ -160,6 +180,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
   @override
   void dispose() {
+    _operatingStatusTimer?.cancel();
     _tabController.removeListener(_trackMenuTabView);
     _tabController.dispose();
     super.dispose();
@@ -409,17 +430,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
               _buildRestaurantPromoBadge(),
             ],
           ),
-          if (widget.restaurant.isOpen != null) ...[
+          if (widget.restaurant.effectiveIsOpen != null) ...[
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: widget.restaurant.isOpen == true
+                color: widget.restaurant.effectiveIsOpen == true
                     ? Colors.green.withOpacity(0.1)
                     : Colors.red.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: widget.restaurant.isOpen == true
+                  color: widget.restaurant.effectiveIsOpen == true
                       ? Colors.green.withOpacity(0.3)
                       : Colors.red.withOpacity(0.3),
                 ),
@@ -428,23 +449,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    widget.restaurant.isOpen == true
+                    widget.restaurant.effectiveIsOpen == true
                         ? Icons.access_time
                         : Icons.schedule,
                     size: 16,
-                    color: widget.restaurant.isOpen == true
+                    color: widget.restaurant.effectiveIsOpen == true
                         ? Colors.green
                         : Colors.red,
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    widget.restaurant.isOpen == true
+                    widget.restaurant.effectiveIsOpen == true
                         ? 'Buka sekarang'
                         : 'Tutup sekarang',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: widget.restaurant.isOpen == true
+                      color: widget.restaurant.effectiveIsOpen == true
                           ? Colors.green
                           : Colors.red,
                     ),

@@ -120,9 +120,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : kDebugMode
         ? allRestaurants.take(3).toList()
         : const <Restaurant>[];
-    final isSponsoredDemo =
-        activeBoosts.isEmpty && boostedRestaurants.isNotEmpty;
-
     return Scaffold(
       backgroundColor: const Color(0xFFEEEEEE),
       body: SafeArea(
@@ -138,16 +135,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (boostedRestaurants.isNotEmpty) ...[
-                      _buildSponsoredSection(
-                        boostedRestaurants,
-                        isDemo: isSponsoredDemo,
-                      ),
+                      _buildSponsoredSection(boostedRestaurants),
                       const SizedBox(height: 24),
                     ],
-                    _buildPromoSection(context, popularRestaurants),
+                    _buildPromoSection(context),
+                    const SizedBox(height: 24),
+                    _buildRatedPopularSection(popularRestaurants),
                     const SizedBox(height: 24),
                     _buildPopularSection(allRestaurants),
-                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -322,10 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return const SizedBox.shrink();
   }
 
-  Widget _buildSponsoredSection(
-    List<Restaurant> restaurants, {
-    required bool isDemo,
-  }) {
+  Widget _buildSponsoredSection(List<Restaurant> restaurants) {
     final sponsoredRestaurants = restaurants.take(3).toList();
 
     return Column(
@@ -341,13 +333,13 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.lightOrange,
+                color: const Color(0xFFEDE7F6),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(
-                isDemo ? 'Iklan · Demo' : 'Iklan',
+                'Iklan',
                 style: const TextStyle(
-                  color: AppColors.darkOrange,
+                  color: Color(0xFF673AB7),
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
@@ -362,17 +354,53 @@ class _HomeScreenState extends State<HomeScreen> {
             scrollDirection: Axis.horizontal,
             itemCount: sponsoredRestaurants.length,
             itemBuilder: (context, index) =>
-                _buildPopularCard(context, sponsoredRestaurants[index]),
+                _buildPopularCard(
+                  context,
+                  sponsoredRestaurants[index],
+                  isSponsored: true,
+                ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildPromoSection(
-    BuildContext context,
-    List<Restaurant> popularRestaurants,
-  ) {
+  Widget _buildPromoSection(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: ElevatedButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => PromoScreen()),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryOrange,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          elevation: 0,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Text(
+              'Cek Promo',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            SizedBox(width: 12),
+            Icon(Icons.arrow_forward, color: Colors.white),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRatedPopularSection(List<Restaurant> popularRestaurants) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -428,44 +456,15 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: ElevatedButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => PromoScreen()),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryOrange,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
-              ),
-              elevation: 0,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Text(
-                  'Cek Promo',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(width: 12),
-                Icon(Icons.arrow_forward, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
 
-  Widget _buildPopularCard(BuildContext context, Restaurant restaurant) {
+  Widget _buildPopularCard(
+    BuildContext context,
+    Restaurant restaurant, {
+    bool isSponsored = false,
+  }) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -495,21 +494,47 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
-              ),
-              child: Image.network(
-                restaurant.mainImageUrl,
-                height: 90,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  height: 90,
-                  color: Colors.grey[300],
-                  child: const Center(child: Icon(Icons.image, size: 30)),
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  child: Image.network(
+                    restaurant.mainImageUrl,
+                    height: 90,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      height: 90,
+                      color: Colors.grey[300],
+                      child: const Center(child: Icon(Icons.image, size: 30)),
+                    ),
+                  ),
                 ),
-              ),
+                if (isSponsored)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF673AB7),
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(9),
+                          topRight: Radius.circular(9),
+                          bottomLeft: Radius.circular(9),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.star,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.all(8),

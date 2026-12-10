@@ -401,6 +401,7 @@ class RestaurantService {
         discount: restaurant.discount,
         openTime: restaurant.openTime,
         closeTime: restaurant.closeTime,
+        timeZoneOffsetMinutes: restaurant.timeZoneOffsetMinutes,
         accountName: restaurant.accountName, // NAMA REKENING
         accountNumber: restaurant.accountNumber, // NOMOR REKENING
         bankName: restaurant.bankName, // NAMA BANK
