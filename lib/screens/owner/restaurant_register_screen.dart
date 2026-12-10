@@ -1279,6 +1279,7 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
         qrisImageUrl: _qrisImageUrl,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
+        timeZoneOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
       );
 
       // Save to Firestore menggunakan provider

@@ -576,6 +576,7 @@ void dispose() {
         totalReviews: 0,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
+        timeZoneOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
       );
 
       await _restaurantService.createRestaurant(restaurant);

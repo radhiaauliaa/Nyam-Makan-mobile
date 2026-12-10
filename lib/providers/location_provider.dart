@@ -176,6 +176,9 @@ class LocationProvider with ChangeNotifier {
       bankName: restaurant.bankName,
       qrisImageUrl: restaurant.qrisImageUrl,
       isOpen: restaurant.isOpen,
+      isOpenOverride: restaurant.isOpenOverride,
+      timeZoneOffsetMinutes: restaurant.timeZoneOffsetMinutes,
+      acceptsReservations: restaurant.acceptsReservations,
     );
   }
 

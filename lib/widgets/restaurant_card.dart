@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/restaurant_model.dart';
@@ -5,18 +7,61 @@ import '../screens/user/restaurant_detail_screen.dart';
 import '../utils/theme.dart';
 
 // widgets/restaurant_card.dart
-class RestaurantCard extends StatelessWidget {
+class RestaurantCard extends StatefulWidget {
   final Restaurant restaurant;
 
   const RestaurantCard({super.key, required this.restaurant});
 
   @override
+  State<RestaurantCard> createState() => _RestaurantCardState();
+}
+
+class _RestaurantCardState extends State<RestaurantCard> {
+  Timer? _statusTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startStatusTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant RestaurantCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.restaurant.isOpenOverride !=
+            widget.restaurant.isOpenOverride ||
+        oldWidget.restaurant.timeZoneOffsetMinutes !=
+            widget.restaurant.timeZoneOffsetMinutes ||
+        oldWidget.restaurant.openTime != widget.restaurant.openTime ||
+        oldWidget.restaurant.closeTime != widget.restaurant.closeTime) {
+      _statusTimer?.cancel();
+      _startStatusTimer();
+    }
+  }
+
+  void _startStatusTimer() {
+    if (widget.restaurant.isOpenOverride == null) {
+      _statusTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _statusTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final restaurant = widget.restaurant;
     final imageUrl = restaurant.mainImageUrl;
     final rating = restaurant.rating;
     final totalReviews = restaurant.totalReviews;
     final distance = restaurant.distance;
     final estimatedTime = restaurant.estimatedTime;
+    final isOpen = restaurant.effectiveIsOpen;
 
     return Material(
       color: Colors.transparent,
@@ -159,31 +204,29 @@ class RestaurantCard extends StatelessWidget {
                 ),
               ),
 
-              if (restaurant.isOpen != null)
+              if (isOpen != null)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: restaurant.isOpen == true
+                    color: isOpen
                         ? Colors.green.withOpacity(0.1)
                         : Colors.red.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: restaurant.isOpen == true
+                      color: isOpen
                           ? Colors.green.withOpacity(0.3)
                           : Colors.red.withOpacity(0.3),
                     ),
                   ),
                   child: Text(
-                    restaurant.isOpen == true ? 'Buka' : 'Tutup',
+                    isOpen ? 'Buka' : 'Tutup',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: restaurant.isOpen == true
-                          ? Colors.green
-                          : Colors.red,
+                      color: isOpen ? Colors.green : Colors.red,
                     ),
                   ),
                 ),
@@ -198,7 +241,7 @@ class RestaurantCard extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('promos')
-          .where('restaurantId', isEqualTo: restaurant.id)
+          .where('restaurantId', isEqualTo: widget.restaurant.id)
           .snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const SizedBox.shrink();
