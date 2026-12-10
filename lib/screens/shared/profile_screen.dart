@@ -304,14 +304,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none),
-            onPressed: () {
-              // TODO: Navigate to notifications screen
-            },
-          ),
-        ],
       ),
       body: user == null
           ? const Center(
@@ -570,52 +562,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildMenuItems(BuildContext context, AuthProvider authProvider) {
     final user = authProvider.user;
+    final menuItems = <Widget>[
+      _MenuRow(
+        icon: Icons.edit,
+        title: 'Edit Profile',
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const EditProfileScreen()),
+          );
+        },
+      ),
+      if (user?.role == 'Pengguna')
+        _MenuRow(
+          icon: Icons.history,
+          title: 'Riwayat Reservasi',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ListScreen()),
+            );
+          },
+        ),
+      _MenuRow(
+        icon: Icons.settings,
+        title: 'Pengaturan',
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const SettingsScreen()),
+          );
+        },
+      ),
+      _MenuRow(
+        icon: Icons.help,
+        title: 'Bantuan',
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const HelpScreen()),
+          );
+        },
+      ),
+    ];
 
     return Column(
       children: [
-        _MenuCard(
-          icon: Icons.edit,
-          title: 'Edit Profile',
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const EditProfileScreen(),
-              ),
-            );
-          },
-        ),
-        // Riwayat Reservasi hanya untuk Pengguna (bukan untuk Owner atau Admin)
-        if (user?.role == 'Pengguna')
-          _MenuCard(
-            icon: Icons.history,
-            title: 'Riwayat Reservasi',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ListScreen()),
-              );
-            },
+        Card(
+          margin: EdgeInsets.zero,
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          shadowColor: Colors.black.withValues(alpha: 0.045),
+          elevation: 1,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-        _MenuCard(
-          icon: Icons.settings,
-          title: 'Pengaturan',
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const SettingsScreen()),
-            );
-          },
-        ),
-        _MenuCard(
-          icon: Icons.help,
-          title: 'Bantuan',
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const HelpScreen()),
-            );
-          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var index = 0; index < menuItems.length; index++) ...[
+                menuItems[index],
+                if (index < menuItems.length - 1)
+                  Divider(height: 1, thickness: 1, color: Colors.grey.shade200),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         // Logout Button
@@ -709,13 +721,12 @@ class _StatItem extends StatelessWidget {
   }
 }
 
-// Widget untuk menu card
-class _MenuCard extends StatelessWidget {
+class _MenuRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
 
-  const _MenuCard({
+  const _MenuRow({
     required this.icon,
     required this.title,
     required this.onTap,
@@ -723,14 +734,11 @@ class _MenuCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
-        leading: Icon(icon, color: AppColors.primaryOrange),
-        title: Text(title),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: onTap,
-      ),
+    return ListTile(
+      leading: Icon(icon, color: AppColors.primaryOrange),
+      title: Text(title),
+      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+      onTap: onTap,
     );
   }
 }

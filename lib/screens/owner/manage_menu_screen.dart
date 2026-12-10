@@ -57,7 +57,6 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
     final menuProvider = Provider.of<MenuProvider>(context);
 
     return Consumer<RestaurantProvider>(
@@ -78,11 +77,6 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Restaurant Info
-                      _buildRestaurantInfo(authProvider),
-
-                      const SizedBox(height: 16),
-
                       // Menu Stats
                       _buildMenuStats(menuProvider),
 
@@ -156,93 +150,6 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
                 );
               }
             },
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildRestaurantInfo(AuthProvider authProvider) {
-    return Consumer<RestaurantProvider>(
-      builder: (context, restaurantProvider, _) {
-        final restaurant = restaurantProvider.currentRestaurant;
-        final restaurantName = restaurant?.name ?? '';
-        final restaurantAddress = restaurant?.address ?? '';
-        final restaurantImageUrl = restaurant?.mainImageUrl ?? '';
-        final restaurantCategory = restaurant?.categories.join(', ') ?? '';
-        final hasRating =
-            restaurant != null &&
-            restaurant.rating > 0 &&
-            restaurant.totalReviews > 0;
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.grey[50],
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  color: Colors.grey[300],
-                  image: restaurantImageUrl.isNotEmpty
-                      ? DecorationImage(
-                          image: NetworkImage(restaurantImageUrl),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
-                ),
-                child: restaurantImageUrl.isEmpty
-                    ? const Icon(Icons.restaurant, color: Colors.grey)
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (restaurantName.isNotEmpty)
-                      Text(
-                        restaurantName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    if (restaurantAddress.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        restaurantAddress,
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    if (restaurantCategory.isNotEmpty || hasRating) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (restaurantCategory.isNotEmpty) restaurantCategory,
-                          if (restaurant != null &&
-                              restaurant.rating > 0 &&
-                              restaurant.totalReviews > 0)
-                            '${restaurant.rating} ⭐ (${restaurant.totalReviews})',
-                        ].join(' • '),
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
           ),
         );
       },
@@ -326,142 +233,146 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
       );
     }
 
-    return ListView.builder(
+    return ListView.separated(
       itemCount: menuProvider.menuItems.length,
       itemBuilder: (context, index) {
         final menuItem = menuProvider.menuItems[index];
         return _buildMenuItemCard(menuItem);
       },
+      separatorBuilder: (context, index) =>
+          Divider(height: 1, color: Colors.grey.shade300),
     );
   }
 
   Widget _buildMenuItemCard(Menu menuItem) {
     final menuImageUrl = menuItem.mainImage;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: Colors.grey[200],
-                image: menuImageUrl != null
-                    ? DecorationImage(
-                        image: NetworkImage(menuImageUrl),
-                        fit: BoxFit.cover,
-                      )
-                    : null,
-              ),
-              child: menuImageUrl == null
-                  ? const Icon(Icons.fastfood, color: Colors.grey, size: 40)
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            // Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Name
-                  Text(
-                    menuItem.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: menuImageUrl == null
+                ? Container(
+                    width: 76,
+                    height: 76,
+                    color: Colors.grey[200],
+                    child: const Icon(
+                      Icons.fastfood,
+                      color: Colors.grey,
+                      size: 36,
+                    ),
+                  )
+                : Image.network(
+                    menuImageUrl,
+                    width: 76,
+                    height: 76,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      width: 76,
+                      height: 76,
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.fastfood, color: Colors.grey),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  // Rating
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.star,
-                        color: AppColors.primaryOrange,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${menuItem.rating.toStringAsFixed(1)} (${menuItem.reviewCount} ratings)',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  menuItem.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
                   ),
-                  const SizedBox(height: 8),
-                  // Price
-                  Row(
-                    children: [
-                      if (menuItem.hasDiscount) ...[
-                        Text(
-                          'Rp ${menuItem.originalPrice!.toInt()}',
-                          style: const TextStyle(
-                            decoration: TextDecoration.lineThrough,
-                            color: Colors.grey,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Text(
-                        'Rp ${menuItem.price.toInt()}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryOrange,
-                          fontSize: 16,
-                        ),
-                      ),
-                      if (menuItem.hasDiscount) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.red[50],
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'Promo',
-                            style: TextStyle(
-                              color: Colors.red[700],
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                ),
+                if (menuItem.description.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    menuItem.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
                 ],
-              ),
-            ),
-            // Menu Button
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'edit') {
-                  _showEditMenuDialog(menuItem);
-                } else if (value == 'delete') {
-                  _showDeleteDialog(menuItem);
-                }
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                const PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.star,
+                      color: AppColors.primaryOrange,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        '${menuItem.rating.toStringAsFixed(1)} (${menuItem.reviewCount})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    if (menuItem.hasDiscount)
+                      Text(
+                        'Rp ${menuItem.originalPrice!.toInt()}',
+                        style: const TextStyle(
+                          decoration: TextDecoration.lineThrough,
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+                    Text(
+                      'Rp ${menuItem.price.toInt()}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primaryOrange,
+                        fontSize: 15,
+                      ),
+                    ),
+                    if (menuItem.hasDiscount)
+                      Text(
+                        'Promo',
+                        style: TextStyle(
+                          color: Colors.red[700],
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'edit') {
+                _showEditMenuDialog(menuItem);
+              } else if (value == 'delete') {
+                _showDeleteDialog(menuItem);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+              const PopupMenuItem(value: 'delete', child: Text('Hapus')),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -735,58 +646,74 @@ class _AddEditMenuDialogState extends State<AddEditMenuDialog> {
         _isUploading = true;
       });
 
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
-        imageQuality: 80,
-        maxWidth: 800,
-        maxHeight: 800,
-      );
+      final List<XFile> pickedFiles;
+      if (source == ImageSource.gallery) {
+        pickedFiles = await _picker.pickMultiImage(
+          imageQuality: 80,
+          maxWidth: 800,
+          maxHeight: 800,
+        );
+      } else {
+        final pickedFile = await _picker.pickImage(
+          source: source,
+          imageQuality: 80,
+          maxWidth: 800,
+          maxHeight: 800,
+        );
+        pickedFiles = pickedFile == null ? [] : [pickedFile];
+      }
 
-      if (pickedFile == null) {
+      if (pickedFiles.isEmpty) {
         setState(() {
           _isUploading = false;
         });
         return;
       }
 
-      final imageFile = File(pickedFile.path);
-      final uploadedUrl = await CloudinaryService.uploadImage(
-        imageFile,
-        folder: 'menus',
-      );
-
-      if (uploadedUrl != null) {
-        setState(() {
-          _uploadedImages.add(uploadedUrl);
-          _isUploading = false;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gambar berhasil diupload'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
-          ),
+      final uploadedUrls = <String>[];
+      var failedUploads = false;
+      for (final pickedFile in pickedFiles) {
+        final uploadedUrl = await CloudinaryService.uploadImage(
+          File(pickedFile.path),
+          folder: 'menus',
         );
-      } else {
-        setState(() {
-          _isUploading = false;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal upload gambar'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        if (uploadedUrl == null) {
+          failedUploads = true;
+        } else {
+          uploadedUrls.add(uploadedUrl);
+        }
       }
+
+      if (!mounted) return;
+      setState(() {
+        _uploadedImages.addAll(uploadedUrls);
+        _isUploading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            failedUploads
+                ? uploadedUrls.isEmpty
+                    ? 'Foto gagal diunggah. Periksa koneksi lalu coba lagi.'
+                    : 'Sebagian foto berhasil diunggah. Coba lagi untuk foto lainnya.'
+                : '${uploadedUrls.length} foto berhasil diunggah.',
+          ),
+          backgroundColor: failedUploads ? Colors.red : Colors.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isUploading = false;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Foto gagal diunggah. Periksa koneksi lalu coba lagi.'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

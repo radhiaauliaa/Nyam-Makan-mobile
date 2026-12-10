@@ -6,7 +6,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/restaurant_model.dart';
 import '../../models/menu_model.dart';
 import '../../models/review_model.dart';
-import '../../models/user_model.dart';
 import '../../models/promo_model.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
@@ -19,7 +18,6 @@ import 'reservation_screen.dart';
 import 'review_screen.dart';
 import 'favorite_screen.dart';
 import 'list_screen.dart';
-import 'home_screen.dart';
 import '../../utils/theme.dart';
 import '../../widgets/custom_bottom_nav_bar.dart';
 
@@ -279,7 +277,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEEEEEE),
+      backgroundColor: Colors.white,
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
@@ -314,7 +312,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 ),
               ),
               actions: [
-                IconButton(icon: const Icon(Icons.share), onPressed: () {}),
                 // PERBAIKI: Tombol favorite yang berfungsi
                 Consumer<RestaurantProvider>(
                   builder: (context, restaurantProvider, child) {
@@ -483,7 +480,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   !snapshot.hasError &&
                   restaurantSnapshot == null &&
                   snapshot.connectionState == ConnectionState.waiting;
-              final acceptsReservations = !snapshot.hasError &&
+              final acceptsReservations =
+                  !snapshot.hasError &&
                   (restaurantSnapshot == null
                       ? widget.restaurant.acceptsReservations
                       : restaurantSnapshot.exists &&
@@ -545,8 +543,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: snapshot.hasError
-                            || isCheckingReservationStatus
+                        color: snapshot.hasError || isCheckingReservationStatus
                             ? Colors.orange.shade50
                             : AppColors.lightOrange,
                         borderRadius: BorderRadius.circular(8),
@@ -763,118 +760,248 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
         final menus = snapshot.data!;
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: menus.length,
-          itemBuilder: (context, index) {
-            final item = menus[index];
-            final menuImageUrl = item.mainImage;
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withValues(alpha: 0.1),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  // Gambar Menu
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: Colors.grey[200],
-                      image: menuImageUrl != null
-                          ? DecorationImage(
-                              image: NetworkImage(menuImageUrl),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: menuImageUrl == null
-                        ? const Icon(Icons.fastfood, color: Colors.grey)
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        Row(
+        return Container(
+          color: Colors.white,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: menus.length,
+            separatorBuilder: (context, index) =>
+                Divider(height: 1, color: Colors.grey.shade200),
+            itemBuilder: (context, index) {
+              final item = menus[index];
+              final imageUrl = item.mainImage;
+              return InkWell(
+                onTap: () => _showMenuDetails(item),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
-                              Icons.star,
-                              color: AppColors.primaryOrange,
-                              size: 14,
-                            ),
-                            _buildMenuRating(item),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            if (item.hasDiscount)
-                              Text(
-                                'Rp ${item.originalPrice?.toStringAsFixed(0)}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                  decoration: TextDecoration.lineThrough,
-                                ),
-                              ),
-                            const SizedBox(width: 8),
                             Text(
-                              'Rp ${item.price.toStringAsFixed(0)}',
+                              item.name,
                               style: const TextStyle(
-                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primaryOrange,
+                                fontSize: 16,
                               ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            if (item.hasDiscount) _buildMenuPromoBadge(item),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.star,
+                                  color: AppColors.primaryOrange,
+                                  size: 14,
+                                ),
+                                _buildMenuRating(item),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              children: [
+                                if (item.hasDiscount)
+                                  Text(
+                                    'Rp ${item.originalPrice!.toStringAsFixed(0)}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                                  ),
+                                Text(
+                                  'Rp ${item.price.toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                if (item.hasDiscount)
+                                  _buildMenuPromoBadge(item),
+                              ],
+                            ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 16),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: imageUrl == null
+                            ? Container(
+                                width: 96,
+                                height: 96,
+                                color: Colors.grey.shade100,
+                                child: const Icon(
+                                  Icons.fastfood,
+                                  color: Colors.grey,
+                                ),
+                              )
+                            : Image.network(
+                                imageUrl,
+                                width: 96,
+                                height: 96,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                      width: 96,
+                                      height: 96,
+                                      color: Colors.grey.shade100,
+                                      child: const Icon(
+                                        Icons.fastfood,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                              ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: _favoriteMenuIds.contains(item.id)
-                        ? 'Hapus dari menu favorit'
-                        : 'Sukai menu',
-                    onPressed: _menuFavoriteRequests.contains(item.id)
-                        ? null
-                        : () => _toggleMenuFavorite(item),
-                    icon: Icon(
-                      _favoriteMenuIds.contains(item.id)
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      color: _favoriteMenuIds.contains(item.id)
-                          ? Colors.red
-                          : Colors.grey,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+                ),
+              );
+            },
+          ),
         );
       },
+    );
+  }
+
+  Future<void> _showMenuDetails(Menu menu) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final imageUrl = menu.mainImage;
+          final isFavorite = _favoriteMenuIds.contains(menu.id);
+          final isUpdating = _menuFavoriteRequests.contains(menu.id);
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: imageUrl == null
+                        ? Container(
+                            width: double.infinity,
+                            height: 240,
+                            color: Colors.grey.shade100,
+                            child: const Icon(
+                              Icons.fastfood,
+                              size: 64,
+                              color: Colors.grey,
+                            ),
+                          )
+                        : Image.network(
+                            imageUrl,
+                            width: double.infinity,
+                            height: 240,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  width: double.infinity,
+                                  height: 240,
+                                  color: Colors.grey.shade100,
+                                  child: const Icon(
+                                    Icons.fastfood,
+                                    size: 64,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                          ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          menu.name,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: isFavorite
+                            ? 'Hapus dari menu favorit'
+                            : 'Sukai menu',
+                        onPressed: isUpdating
+                            ? null
+                            : () async {
+                                await _toggleMenuFavorite(menu);
+                                if (sheetContext.mounted) {
+                                  setSheetState(() {});
+                                }
+                              },
+                        icon: Icon(
+                          isFavorite ? Icons.favorite : Icons.favorite_border,
+                          color: isFavorite ? Colors.red : Colors.grey,
+                          size: 28,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      if (menu.hasDiscount) ...[
+                        Text(
+                          'Rp ${menu.originalPrice!.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(
+                        'Rp ${menu.price.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryOrange,
+                        ),
+                      ),
+                      if (menu.hasDiscount) _buildMenuPromoBadge(menu),
+                    ],
+                  ),
+                  if (menu.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      menu.description,
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1011,15 +1138,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       return '${(difference.inDays / 30).floor()} bulan yang lalu';
     }
 
-    // Safe rating conversion
-    int getSafeRating(dynamic ratingValue) {
-      if (ratingValue == null) return 0;
-      if (ratingValue is int) return ratingValue;
-      if (ratingValue is double) return ratingValue.toInt();
-      if (ratingValue is String) return int.tryParse(ratingValue) ?? 0;
-      return 0;
-    }
-
     // Safe selected menus handling
     List<dynamic> getSafeSelectedMenus(dynamic menusValue) {
       if (menusValue is List) return menusValue;
@@ -1032,19 +1150,16 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     final currentUserId = authProvider.user?.id;
     final isCurrentUserReview = review['userId'] == currentUserId;
 
+    final username = review['username'] as String? ?? 'Anonymous';
+    final trimmedUsername = username.trim();
+    final initial = trimmedUsername.isEmpty
+        ? 'A'
+        : trimmedUsername.substring(0, 1).toUpperCase();
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1053,16 +1168,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppColors.lightOrange,
-                child: Text(
-                  (review['username'] as String? ?? 'A')
-                      .substring(0, 1)
-                      .toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.primaryOrange,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                backgroundColor: Colors.green.shade600,
+                foregroundColor: Colors.white,
+                child: Text(initial),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1070,7 +1178,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      review['username'] as String? ?? 'Anonymous',
+                      username,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
@@ -1079,6 +1187,31 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     Text(
                       '${review['userBadge'] ?? 'User'} • ${review['userReviewCount'] ?? 0} Ulasan',
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.star,
+                      color: AppColors.primaryOrange,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      rating.toStringAsFixed(1),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -1134,16 +1267,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
               }),
               const SizedBox(width: 8),
               // Menu yang dipilih
-              if (selectedMenus.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[100],
-                    borderRadius: BorderRadius.circular(6),
-                  ),
+              if (selectedMenus.isNotEmpty) ...[
+                const Icon(Icons.restaurant, color: Colors.grey, size: 16),
+                const SizedBox(width: 6),
+                Expanded(
                   child: Text(
                     selectedMenus
                         .map((menu) {
@@ -1153,14 +1280,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           }
                           return menu.toString();
                         })
+                        .where((name) => name.isNotEmpty)
                         .join(', '),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
                 ),
+              ],
             ],
           ),
 
@@ -1212,45 +1339,48 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   }
 
   Widget _buildInfoTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildInfoItem(
-            'Alamat',
-            widget.restaurant.address,
-            Icons.location_on,
-          ),
-          _buildInfoItem('Telepon', widget.restaurant.phone, Icons.phone),
-          if (widget.restaurant.openTime.isNotEmpty ||
-              widget.restaurant.closeTime.isNotEmpty)
+    return Container(
+      color: Colors.white,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             _buildInfoItem(
-              'Jam Buka',
-              [
-                widget.restaurant.openTime,
-                widget.restaurant.closeTime,
-              ].where((time) => time.isNotEmpty).join(' - '),
-              Icons.access_time,
+              'Alamat',
+              widget.restaurant.address,
+              Icons.location_on,
             ),
-          _buildInfoItem(
-            'Kategori',
-            widget.restaurant.category,
-            Icons.category,
-          ),
-          const SizedBox(height: 16),
-          if (widget.restaurant.description.isNotEmpty) ...[
-            const Text(
-              'Deskripsi',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            _buildInfoItem('Telepon', widget.restaurant.phone, Icons.phone),
+            if (widget.restaurant.openTime.isNotEmpty ||
+                widget.restaurant.closeTime.isNotEmpty)
+              _buildInfoItem(
+                'Jam Buka',
+                [
+                  widget.restaurant.openTime,
+                  widget.restaurant.closeTime,
+                ].where((time) => time.isNotEmpty).join(' - '),
+                Icons.access_time,
+              ),
+            _buildInfoItem(
+              'Kategori',
+              widget.restaurant.category,
+              Icons.category,
             ),
-            const SizedBox(height: 8),
-            Text(
-              widget.restaurant.description,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
+            const SizedBox(height: 16),
+            if (widget.restaurant.description.isNotEmpty) ...[
+              const Text(
+                'Deskripsi',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.restaurant.description,
+                style: const TextStyle(fontSize: 14, color: Colors.grey),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

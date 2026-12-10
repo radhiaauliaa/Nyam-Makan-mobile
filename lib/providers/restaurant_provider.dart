@@ -477,14 +477,16 @@ void dispose() {
       print('Restaurant images: ${restaurant.images}');
       print('License URL: ${restaurant.license}');
 
-      await _restaurantService.createRestaurant(restaurant);
-      _currentRestaurant = restaurant;
+      final restaurantId = await _restaurantService.createRestaurant(
+        restaurant,
+      );
+      _currentRestaurant = restaurant.copyWith(id: restaurantId);
 
       // SEND NOTIFICATION to all admins
       print('🔔 Calling notifyAdminsNewRestaurant...');
       await _notificationService.notifyAdminsNewRestaurant(
         restaurant.name,
-        restaurant.id,
+        restaurantId,
       );
       print('🔔 notifyAdminsNewRestaurant completed!');
 
@@ -505,8 +507,35 @@ void dispose() {
   Future<bool> updateRestaurant(Restaurant restaurant) async {
     try {
       await _restaurantService.updateRestaurant(restaurant);
-      _currentRestaurant = restaurant;
+      _currentRestaurant = await _restaurantService.getRestaurantByOwner(
+        restaurant.ownerId ?? '',
+      );
       notifyListeners();
+      return true;
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> submitRestaurantAppeal({
+    required String restaurantId,
+    required String ownerId,
+    required String restaurantName,
+    required String message,
+  }) async {
+    try {
+      await _restaurantService.submitRestaurantAppeal(
+        restaurantId: restaurantId,
+        ownerId: ownerId,
+        message: message,
+      );
+      await _notificationService.notifyRestaurantAppealSubmitted(
+        restaurantId,
+        restaurantName,
+      );
+      await loadCurrentRestaurant(ownerId);
       return true;
     } catch (e) {
       _error = e.toString();
@@ -579,13 +608,15 @@ void dispose() {
         timeZoneOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
       );
 
-      await _restaurantService.createRestaurant(restaurant);
-      _currentRestaurant = restaurant;
+      final restaurantId = await _restaurantService.createRestaurant(
+        restaurant,
+      );
+      _currentRestaurant = restaurant.copyWith(id: restaurantId);
 
       // SEND NOTIFICATION to all admins
       await _notificationService.notifyAdminsNewRestaurant(
         restaurant.name,
-        restaurant.id,
+        restaurantId,
       );
 
       print('Restaurant registered successfully!');
@@ -661,6 +692,7 @@ void dispose() {
     String restaurantId,
     String status, {
     String? reason,
+    String? reasonCode,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -670,6 +702,7 @@ void dispose() {
         restaurantId,
         status,
         reason: reason,
+        reasonCode: reasonCode,
       );
 
       // Reload the appropriate lists

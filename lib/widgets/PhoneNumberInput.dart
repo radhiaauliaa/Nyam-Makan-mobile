@@ -6,11 +6,13 @@ class PhoneNumberInput extends StatefulWidget {
   final Function(String) onChanged;
   final String? initialCountryCode;
   final String? initialPhoneNumber;
+  final double verticalContentPadding;
   const PhoneNumberInput({
     super.key,
     required this.onChanged,
     this.initialCountryCode,
     this.initialPhoneNumber,
+    this.verticalContentPadding = 16,
   });
 
   @override
@@ -71,9 +73,14 @@ class _PhoneNumberInputState extends State<PhoneNumberInput> {
         children: [
           InkWell(
             onTap: _showCountryPicker,
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(30)),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(30),
+            ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              padding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: widget.verticalContentPadding,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -85,26 +92,30 @@ class _PhoneNumberInputState extends State<PhoneNumberInput> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.arrow_drop_down, color: AppColors.primaryOrange),
+                  const Icon(
+                    Icons.arrow_drop_down,
+                    color: AppColors.primaryOrange,
+                  ),
                 ],
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: 40,
-            color: AppColors.primaryOrange,
-          ),
+          Container(width: 1, height: 40, color: AppColors.primaryOrange),
           Expanded(
             child: TextField(
               keyboardType: TextInputType.phone,
               controller: TextEditingController(text: phoneNumber)
-                ..selection = TextSelection.collapsed(offset: phoneNumber.length),
-              decoration: const InputDecoration(
+                ..selection = TextSelection.collapsed(
+                  offset: phoneNumber.length,
+                ),
+              decoration: InputDecoration(
                 hintText: 'Nomor Telepon',
                 hintStyle: TextStyle(color: Colors.grey),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: widget.verticalContentPadding,
+                ),
               ),
               onChanged: (value) {
                 phoneNumber = value.replaceAll(RegExp(r'[^0-9]'), '');

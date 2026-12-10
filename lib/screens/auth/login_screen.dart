@@ -104,8 +104,13 @@ class _LoginScreenState extends State<LoginScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isSuspension ? Colors.red[50] : Colors.orange[50],
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isSuspension
+                        ? Colors.red.shade100
+                        : Colors.grey.shade200,
+                  ),
                 ),
                 child: Text(
                   message,
@@ -113,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     fontSize: 14,
                     color: isSuspension
                         ? Colors.red[900]
-                        : AppColors.primaryOrange,
+                        : Colors.black87,
                     height: 1.5,
                   ),
                   textAlign: TextAlign.center,

@@ -118,6 +118,12 @@ class NotificationModel {
         return '⭐';
       case typeRestaurantNew:
         return '🍽️';
+      case typeRestaurantApproved:
+        return '✅';
+      case typeRestaurantRejected:
+        return '📄';
+      case typePaymentReceived:
+        return '💰';
       case typeAccountReported:
         return '⚠️';
       case typeAccountSuspended:

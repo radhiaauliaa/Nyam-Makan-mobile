@@ -19,6 +19,11 @@ class Restaurant {
 
   // Extended fields used across app
   final String status; // pending, verified, rejected
+  final String? rejectionReason;
+  final String? rejectionReasonCode;
+  final int rejectionCount;
+  final String? appealMessage;
+  final String? appealStatus;
   final List<String> images;
   final String? ownerId;
   final String? ownerEmail; // Email pemilik resto untuk notifikasi
@@ -61,6 +66,11 @@ class Restaurant {
     this.closeTime = '',
     this.description = '',
     this.status = 'pending',
+    this.rejectionReason,
+    this.rejectionReasonCode,
+    this.rejectionCount = 0,
+    this.appealMessage,
+    this.appealStatus,
     this.images = const [],
     this.ownerId,
     this.ownerEmail,
@@ -148,6 +158,11 @@ class Restaurant {
       closeTime: closeTime,
       description: map['description'] ?? '',
       status: map['status']?.toString() ?? '',
+      rejectionReason: map['rejectionReason']?.toString(),
+      rejectionReasonCode: map['rejectionReasonCode']?.toString(),
+      rejectionCount: (map['rejectionCount'] as num?)?.toInt() ?? 0,
+      appealMessage: map['appealMessage']?.toString(),
+      appealStatus: map['appealStatus']?.toString(),
       images: images,
       ownerId: map['ownerId'],
       ownerEmail: map['ownerEmail'],
@@ -232,6 +247,11 @@ class Restaurant {
       'closeTime': closeTime,
       'description': description,
       'status': status,
+      'rejectionReason': rejectionReason,
+      'rejectionReasonCode': rejectionReasonCode,
+      'rejectionCount': rejectionCount,
+      'appealMessage': appealMessage,
+      'appealStatus': appealStatus,
       'images': images,
       'ownerId': ownerId,
       'ownerEmail': ownerEmail,
@@ -257,6 +277,19 @@ class Restaurant {
   // Helper getter untuk kompatibilitas
   String get mainImageUrl =>
       imageUrl ?? (images.isNotEmpty ? images.first : '');
+
+  bool get canAppeal =>
+      status == 'rejected' &&
+      rejectionCount == 1 &&
+      appealStatus != 'pending' &&
+      (rejectionReasonCode == 'location_unverified' ||
+          rejectionReasonCode == 'data_invalid' ||
+          rejectionReasonCode == 'other');
+
+  bool get canEditAfterRejection =>
+      status == 'rejected' &&
+      rejectionCount == 1 &&
+      rejectionReasonCode == 'incomplete_information';
 
   bool? get effectiveIsOpen {
     return isOpenOverride ?? scheduledIsOpenAt(DateTime.now());
@@ -354,6 +387,11 @@ class Restaurant {
     String? closeTime,
     String? description,
     String? status,
+    String? rejectionReason,
+    String? rejectionReasonCode,
+    int? rejectionCount,
+    String? appealMessage,
+    String? appealStatus,
     List<String>? images,
     String? ownerId,
     List<String>? categories,
@@ -389,6 +427,11 @@ class Restaurant {
       closeTime: closeTime ?? this.closeTime,
       description: description ?? this.description,
       status: status ?? this.status,
+      rejectionReason: rejectionReason ?? this.rejectionReason,
+      rejectionReasonCode: rejectionReasonCode ?? this.rejectionReasonCode,
+      rejectionCount: rejectionCount ?? this.rejectionCount,
+      appealMessage: appealMessage ?? this.appealMessage,
+      appealStatus: appealStatus ?? this.appealStatus,
       images: images ?? this.images,
       ownerId: ownerId ?? this.ownerId,
       categories: categories ?? this.categories,

@@ -281,10 +281,32 @@ class RestaurantService {
   // Update restaurant
   Future<void> updateRestaurant(Restaurant restaurant) async {
     try {
-      await _firestore
+      final restaurantRef = _firestore
           .collection('restaurants')
-          .doc(restaurant.id)
-          .update(restaurant.toMap());
+          .doc(restaurant.id);
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(restaurantRef);
+        if (!snapshot.exists) {
+          throw StateError('Restoran tidak ditemukan.');
+        }
+
+        final currentData = snapshot.data()!;
+        final updateData = restaurant.toMap();
+        if (currentData['status'] == 'rejected') {
+          final rejectionCount =
+              (currentData['rejectionCount'] as num?)?.toInt() ?? 1;
+          if (rejectionCount != 1 ||
+              currentData['rejectionReasonCode'] !=
+                  'incomplete_information') {
+            throw StateError(
+              'Perbaikan data tidak tersedia untuk status pengajuan ini.',
+            );
+          }
+          updateData['status'] = 'pending';
+          updateData['updatedAt'] = Timestamp.now();
+        }
+        transaction.update(restaurantRef, updateData);
+      });
     } catch (e) {
       print('Error updating restaurant: $e');
       throw Exception('Failed to update restaurant: $e');
@@ -296,7 +318,7 @@ class RestaurantService {
     try {
       QuerySnapshot snapshot = await _firestore
           .collection('restaurants')
-          .where('status', isEqualTo: 'pending')
+          .where('status', whereIn: ['pending', 'appeal_pending'])
           .get();
 
       return snapshot.docs.map((doc) {
@@ -313,9 +335,19 @@ class RestaurantService {
     String restaurantId,
     String status, {
     String? reason,
+    String? reasonCode,
   }) async {
     try {
-      Map<String, dynamic> updateData = {
+      final restaurantRef = _firestore
+          .collection('restaurants')
+          .doc(restaurantId);
+      final snapshot = await restaurantRef.get();
+      if (!snapshot.exists) {
+        throw StateError('Restoran tidak ditemukan.');
+      }
+
+      final restaurantData = snapshot.data()!;
+      final updateData = <String, dynamic>{
         'status': status,
         'updatedAt': Timestamp.now(),
       };
@@ -323,17 +355,75 @@ class RestaurantService {
       if (reason != null) {
         updateData['rejectionReason'] = reason;
       }
+      if (reasonCode != null) {
+        updateData['rejectionReasonCode'] = reasonCode;
+      }
+      if (status == 'rejected') {
+        updateData['rejectionCount'] = FieldValue.increment(1);
+        updateData['appealStatus'] = 'rejected';
+      }
 
-      await _firestore
-          .collection('restaurants')
-          .doc(restaurantId)
-          .update(updateData);
+      final batch = _firestore.batch();
+      batch.update(restaurantRef, updateData);
+      final ownerId = restaurantData['ownerId'];
+      if (status == 'verified' &&
+          ownerId is String &&
+          ownerId.isNotEmpty) {
+        batch.set(
+          _firestore.collection('users').doc(ownerId),
+          {'status': 'active', 'updatedAt': Timestamp.now()},
+          SetOptions(merge: true),
+        );
+      }
+      await batch.commit();
     } catch (e) {
       print('Error updating restaurant status: $e');
       throw Exception('Failed to update restaurant status: $e');
     }
   }
 
+  Future<void> submitRestaurantAppeal({
+    required String restaurantId,
+    required String ownerId,
+    required String message,
+  }) async {
+    final trimmedMessage = message.trim();
+    if (trimmedMessage.isEmpty) {
+      throw ArgumentError('Sanggahan tidak boleh kosong.');
+    }
+
+    final restaurantRef = _firestore
+        .collection('restaurants')
+        .doc(restaurantId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(restaurantRef);
+      final data = snapshot.data();
+      final rejectionCount =
+          (data?['rejectionCount'] as num?)?.toInt() ?? 1;
+      final reasonCode = data?['rejectionReasonCode'];
+      final appealStatus = data?['appealStatus'];
+      if (!snapshot.exists ||
+          data?['ownerId'] != ownerId ||
+          data?['status'] != 'rejected' ||
+          rejectionCount != 1 ||
+          ![
+            'location_unverified',
+            'data_invalid',
+            'other',
+          ].contains(reasonCode) ||
+          appealStatus == 'pending') {
+        throw StateError('Pengajuan ini tidak memenuhi syarat untuk banding.');
+      }
+
+      transaction.update(restaurantRef, {
+        'status': 'appeal_pending',
+        'appealStatus': 'pending',
+        'appealMessage': trimmedMessage,
+        'appealSubmittedAt': Timestamp.now(),
+        'updatedAt': Timestamp.now(),
+      });
+    });
+  }
   // Get verified restaurants
   Future<List<Restaurant>> getVerifiedRestaurants() async {
     try {
@@ -369,7 +459,7 @@ class RestaurantService {
   }
 
   // Create restaurant
-  Future<void> createRestaurant(Restaurant restaurant) async {
+  Future<String> createRestaurant(Restaurant restaurant) async {
     try {
       final String restaurantId = restaurant.id.isEmpty
           ? _firestore.collection('restaurants').doc().id
@@ -416,6 +506,7 @@ class RestaurantService {
       print('Restaurant created successfully: $restaurantId');
       print('Images: ${restaurant.images}');
       print('License: ${restaurant.license}');
+      return restaurantId;
     } catch (e) {
       print('Error creating restaurant: $e');
       throw Exception('Failed to create restaurant: $e');

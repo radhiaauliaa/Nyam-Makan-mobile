@@ -2,12 +2,14 @@
 import 'package:flutter/material.dart';
 import 'package:nyam_makaaan2/screens/user/home_screen.dart';
 import 'package:provider/provider.dart';
+import '../../models/menu_model.dart';
 import '../../models/restaurant_model.dart';
 import '../../models/user_model.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
 import '../../services/analytics_service.dart';
+import '../../services/menu_service.dart';
 import '../../widgets/restaurant_card.dart';
 import 'list_screen.dart';
 import 'search_screen.dart';
@@ -27,6 +29,10 @@ class FavoriteScreen extends StatefulWidget {
 
 class _FavoriteScreenState extends State<FavoriteScreen> {
   bool _locationInitialized = false;
+  List<Menu> _favoriteMenus = [];
+  final Set<String> _favoriteMenuRequests = {};
+  bool _isLoadingFavoriteMenus = false;
+  bool _favoriteMenusLoadFailed = false;
 
   @override
   void initState() {
@@ -65,6 +71,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
       if (user != null) {
         print('User logged in, loading favorites for: ${user.id}');
         restaurantProvider.loadFavoriteRestaurants(user.id);
+        _loadFavoriteMenus(user.id);
       } else {
         print('No user logged in, skipping favorites load');
       }
@@ -94,20 +101,24 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHotTopicsSection(
-                      restaurantProvider,
-                      locationProvider,
-                    ), // PERBAIKI: tambahkan parameter
-                    const SizedBox(height: 24),
-                    _buildFavoriteRestaurants(
-                      restaurantProvider,
-                      locationProvider,
-                      user,
-                    ),
-                  ],
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHotTopicsSection(
+                        restaurantProvider,
+                        locationProvider,
+                      ),
+                      const SizedBox(height: 24),
+                      _buildFavoriteMenusSection(user),
+                      const SizedBox(height: 24),
+                      _buildFavoriteRestaurants(
+                        restaurantProvider,
+                        locationProvider,
+                        user,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -115,6 +126,239 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
         ),
       ),
       bottomNavigationBar: _buildBottomNavBar(context, 1),
+    );
+  }
+
+  Future<void> _loadFavoriteMenus(String userId) async {
+    if (mounted) {
+      setState(() {
+        _isLoadingFavoriteMenus = true;
+        _favoriteMenusLoadFailed = false;
+      });
+    }
+
+    try {
+      final menus = await MenuService().getFavoriteMenus(userId);
+      if (!mounted) return;
+      setState(() => _favoriteMenus = menus);
+    } catch (error, stackTrace) {
+      debugPrint('Failed to load favorite menus: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() => _favoriteMenusLoadFailed = true);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingFavoriteMenus = false);
+      }
+    }
+  }
+
+  Future<void> _removeFavoriteMenu(Menu menu) async {
+    if (!_favoriteMenuRequests.add(menu.id)) return;
+    setState(() {});
+
+    try {
+      final userId = context.read<AuthProvider>().user?.id;
+      if (userId == null) {
+        throw StateError('Sesi login tidak ditemukan.');
+      }
+      await MenuService().setMenuFavorite(
+        userId: userId,
+        menuId: menu.id,
+        isFavorite: false,
+      );
+      if (!mounted) return;
+      setState(() {
+        _favoriteMenus.removeWhere((favorite) => favorite.id == menu.id);
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Failed to remove favorite menu: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Menu gagal dihapus dari favorit.')),
+      );
+    } finally {
+      _favoriteMenuRequests.remove(menu.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _openFavoriteMenu(Menu menu) async {
+    try {
+      final provider = context.read<RestaurantProvider>();
+      final restaurant = await provider.getRestaurantById(menu.restaurantId);
+      if (!mounted) return;
+      if (restaurant == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Restoran untuk menu ini tidak ditemukan.'),
+          ),
+        );
+        return;
+      }
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RestaurantDetailScreen(restaurant: restaurant),
+        ),
+      );
+      if (mounted) {
+        final userId = context.read<AuthProvider>().user?.id;
+        if (userId != null) _loadFavoriteMenus(userId);
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Failed to open favorite menu restaurant: $error\n$stackTrace',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Restoran tidak dapat dibuka saat ini.')),
+      );
+    }
+  }
+
+  Widget _buildFavoriteMenusSection(UserModel? user) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Menu Favorit Kamu',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        if (user == null)
+          const Text(
+            'Login untuk melihat menu favorit.',
+            style: TextStyle(color: Colors.grey),
+          )
+        else if (_isLoadingFavoriteMenus)
+          const Center(child: CircularProgressIndicator())
+        else if (_favoriteMenusLoadFailed)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Menu favorit gagal dimuat.'),
+              TextButton(
+                onPressed: () => _loadFavoriteMenus(user.id),
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          )
+        else if (_favoriteMenus.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Belum ada menu favorit. Tekan ikon love pada menu untuk menyimpannya.',
+              style: TextStyle(color: Colors.grey),
+            ),
+          )
+        else
+          ..._favoriteMenus.map(_buildFavoriteMenuItem),
+      ],
+    );
+  }
+
+  Widget _buildFavoriteMenuItem(Menu menu) {
+    final imageUrl = menu.mainImage;
+    final restaurants = context.read<RestaurantProvider>().restaurants.where(
+      (restaurant) => restaurant.id == menu.restaurantId,
+    );
+    final restaurantName = restaurants.isEmpty
+        ? 'Restoran'
+        : restaurants.first.name;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: InkWell(
+        onTap: () => _openFavoriteMenu(menu),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: imageUrl == null
+                    ? Container(
+                        width: 80,
+                        height: 80,
+                        color: Colors.grey.shade100,
+                        child: const Icon(Icons.fastfood, color: Colors.grey),
+                      )
+                    : Image.network(
+                        imageUrl,
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 80,
+                          height: 80,
+                          color: Colors.grey.shade100,
+                          child: const Icon(Icons.fastfood, color: Colors.grey),
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      menu.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      restaurantName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Rp ${menu.price.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        color: AppColors.primaryOrange,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Hapus dari menu favorit',
+                onPressed: _favoriteMenuRequests.contains(menu.id)
+                    ? null
+                    : () => _removeFavoriteMenu(menu),
+                icon: Icon(
+                  _favoriteMenuRequests.contains(menu.id)
+                      ? Icons.favorite_border
+                      : Icons.favorite,
+                  color: Colors.red,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -358,7 +602,11 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
             builder: (context) =>
                 RestaurantDetailScreen(restaurant: restaurant),
           ),
-        );
+        ).then((_) {
+          if (!mounted) return;
+          final userId = context.read<AuthProvider>().user?.id;
+          if (userId != null) _loadFavoriteMenus(userId);
+        });
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -483,45 +731,32 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
       restaurantProvider.favoriteRestaurants,
     ); // Ambil langsung dari provider dan update dengan jarak real
 
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Resto Favorit Kamu',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Resto Favorit Kamu',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        if (!isLoggedIn)
+          _buildLoginPrompt()
+        else if (restaurantProvider.isLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (restaurants.isEmpty)
+          _buildEmptyState()
+        else
+          ...restaurants.map(
+            (restaurant) => RestaurantCard(restaurant: restaurant),
           ),
-          const SizedBox(height: 12),
-
-          if (!isLoggedIn)
-            _buildLoginPrompt()
-          else if (restaurantProvider.isLoading)
-            const Center(child: CircularProgressIndicator())
-          else if (restaurants.isEmpty)
-            _buildEmptyState()
-          else
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  await restaurantProvider.loadFavoriteRestaurants(user.id);
-                },
-                child: ListView.builder(
-                  itemCount: restaurants.length,
-                  itemBuilder: (context, index) {
-                    final restaurant = restaurants[index];
-                    return RestaurantCard(restaurant: restaurant);
-                  },
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 
   // Widget untuk prompt login
   Widget _buildLoginPrompt() {
-    return Expanded(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -561,7 +796,8 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Expanded(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../shared/profile_screen.dart';
 import '../shared/restaurant_map_screen.dart';
 import 'restaurant_register_screen.dart';
+import 'restaurant_appeal_screen.dart';
 import 'edit_restaurant_screen.dart';
 import 'manage_menu_screen.dart';
 import 'manage_reservation_screen.dart';
@@ -22,6 +23,7 @@ import '../../providers/notification_provider.dart';
 import '../../services/fcm_service.dart';
 import '../../services/analytics_service.dart';
 import '../shared/notifications_screen.dart';
+import '../shared/auth_landing_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key});
@@ -44,6 +46,8 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   String? _pendingStatsRestaurantId;
   Timer? _operatingStatusTimer;
   final Set<String> _timezoneBootstrapAttempts = {};
+  String? _lastObservedRestaurantStatus;
+  bool _loginPromptShown = false;
 
   @override
   void didChangeDependencies() {
@@ -59,8 +63,11 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
         rp.loadCurrentRestaurant(auth.user!.id).then((_) {
           final restaurant = rp.currentRestaurant;
           if (restaurant != null && mounted) {
-            _loadDashboardStats(restaurant.id);
-            _ensureRestaurantTimezoneOffset(restaurant);
+            _lastObservedRestaurantStatus = restaurant.status;
+            if (restaurant.status == 'verified') {
+              _loadDashboardStats(restaurant.id);
+              _ensureRestaurantTimezoneOffset(restaurant);
+            }
           }
         });
 
@@ -78,12 +85,26 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   void _onRestaurantChanged() {
     final provider = _listenedRestaurantProvider;
     final restaurant = provider?.currentRestaurant;
+    final previousStatus = _lastObservedRestaurantStatus;
+    if (restaurant != null) {
+      _lastObservedRestaurantStatus = restaurant.status;
+      if (previousStatus != null &&
+          previousStatus != 'verified' &&
+          restaurant.status == 'verified' &&
+          !_loginPromptShown) {
+        _loginPromptShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showLoginAgainDialog();
+        });
+      }
+    }
     if (restaurant != null && restaurant.timeZoneOffsetMinutes == null) {
       _ensureRestaurantTimezoneOffset(restaurant);
     }
     if (provider != null &&
         !provider.isLoading &&
         restaurant != null &&
+        restaurant.status == 'verified' &&
         restaurant.id != _statsRestaurantId) {
       _loadDashboardStats(restaurant.id);
     }
@@ -171,9 +192,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     }
   }
 
-  Future<void> _ensureRestaurantTimezoneOffset(
-    Restaurant restaurant,
-  ) async {
+  Future<void> _ensureRestaurantTimezoneOffset(Restaurant restaurant) async {
     if (restaurant.timeZoneOffsetMinutes != null ||
         !_timezoneBootstrapAttempts.add(restaurant.id)) {
       return;
@@ -292,11 +311,188 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    if (restaurant == null || restaurant.status == 'pending') {
+    if (restaurant == null) {
       return _buildRegisterPrompt();
+    }
+    if (restaurant.status == 'pending') {
+      return _buildPendingReviewScreen(restaurant);
+    }
+    if (restaurant.status == 'appeal_pending') {
+      return _buildAppealPendingScreen(restaurant);
+    }
+    if (restaurant.status == 'rejected') {
+      return _buildRejectedScreen(restaurant);
     }
 
     return _buildOwnerDashboard(context, restaurant);
+  }
+
+  Widget _buildStatusScaffold({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String message,
+    List<Widget> actions = const [],
+  }) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 72, color: color),
+                  const SizedBox(height: 20),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey.shade700, height: 1.5),
+                  ),
+                  if (actions.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    ...actions,
+                  ],
+                  const SizedBox(height: 20),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await Provider.of<AuthProvider>(
+                        context,
+                        listen: false,
+                      ).logout();
+                      if (mounted) {
+                        Navigator.pushAndRemoveUntil(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AuthLandingScreen(),
+                          ),
+                          (_) => false,
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Keluar dari akun'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPendingReviewScreen(Restaurant restaurant) {
+    return _buildStatusScaffold(
+      icon: Icons.hourglass_top,
+      color: AppColors.primaryOrange,
+      title: 'Menunggu Verifikasi Admin',
+      message:
+          'Pendaftaran ${restaurant.name} sudah kami terima. Anda akan dapat mengelola restoran setelah tim Nyam! Makan menyelesaikan verifikasi.',
+    );
+  }
+
+  Widget _buildAppealPendingScreen(Restaurant restaurant) {
+    return _buildStatusScaffold(
+      icon: Icons.rate_review_outlined,
+      color: Colors.blue,
+      title: 'Banding Sedang Ditinjau',
+      message:
+          'Sanggahan untuk ${restaurant.name} sudah dikirim. Tunggu hasil peninjauan admin sebelum mengubah data lainnya.',
+    );
+  }
+
+  Widget _buildRejectedScreen(Restaurant restaurant) {
+    final actions = <Widget>[];
+    if (restaurant.canEditAfterRejection) {
+      actions.add(
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const EditRestaurantScreen()),
+            ),
+            icon: const Icon(Icons.edit),
+            label: const Text('Edit Data Restoran'),
+          ),
+        ),
+      );
+    }
+    if (restaurant.canAppeal) {
+      actions.add(
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => RestaurantAppealScreen(restaurant: restaurant),
+              ),
+            ),
+            icon: const Icon(Icons.gavel),
+            label: const Text('Ajukan Banding'),
+          ),
+        ),
+      );
+    }
+
+    final isFinal = restaurant.rejectionCount >= 2;
+    return _buildStatusScaffold(
+      icon: Icons.cancel_outlined,
+      color: Colors.red,
+      title: isFinal
+          ? 'Pendaftaran Restoran Ditolak'
+          : 'Permohonan Pendaftaran Ditolak',
+      message: [
+        if (isFinal)
+          'Pengajuan telah ditolak setelah peninjauan kedua. Keputusan ini final.'
+        else
+          'Admin belum dapat menyetujui pendaftaran ${restaurant.name}.',
+        if ((restaurant.rejectionReason ?? '').isNotEmpty)
+          'Alasan admin: ${restaurant.rejectionReason}',
+      ].join('\n\n'),
+      actions: actions,
+    );
+  }
+
+  Future<void> _showLoginAgainDialog() async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pendaftaran Disetujui'),
+        content: const Text(
+          'Restoran Anda telah disetujui admin. Silakan login ulang untuk mulai menggunakan fitur pemilik restoran.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Provider.of<AuthProvider>(context, listen: false).logout();
+              if (!mounted) return;
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const AuthLandingScreen()),
+                (_) => false,
+              );
+            },
+            child: const Text('Login Ulang'),
+          ),
+        ],
+      ),
+    );
   }
 
   // Hapus parameter context karena sudah ada di class
@@ -1227,6 +1423,12 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   // Widget untuk toggle status buka/tutup
   Widget _buildRestaurantStatusToggle(Restaurant restaurant) {
     final isOpen = restaurant.effectiveIsOpen;
+    final openButtonLabel = restaurant.isOpenOverride == false
+        ? 'Ikuti Jadwal'
+        : 'Buka';
+    final closeButtonLabel = restaurant.isOpenOverride == true
+        ? 'Ikuti Jadwal'
+        : 'Tutup';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1247,61 +1449,61 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           ),
           const SizedBox(height: 12),
           Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => _toggleRestaurantStatus(restaurant, true),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isOpen == true
-                            ? Colors.green
-                            : isOpen == false
-                            ? Colors.red
-                            : Colors.grey[200],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'Buka',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: isOpen == true
-                                ? Colors.white
-                                : Colors.grey[600],
-                          ),
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _toggleRestaurantStatus(restaurant, true),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isOpen == true
+                          ? Colors.green
+                          : isOpen == false
+                          ? Colors.red
+                          : Colors.grey[200],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Center(
+                      child: Text(
+                        openButtonLabel,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: isOpen == true
+                              ? Colors.white
+                              : Colors.grey[600],
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => _toggleRestaurantStatus(restaurant, false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: isOpen == false ? Colors.red : Colors.grey[200],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'Tutup',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: isOpen == false
-                                ? Colors.white
-                                : Colors.grey[600],
-                          ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _toggleRestaurantStatus(restaurant, false),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isOpen == false ? Colors.red : Colors.grey[200],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Center(
+                      child: Text(
+                        closeButtonLabel,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: isOpen == false
+                              ? Colors.white
+                              : Colors.grey[600],
                         ),
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(
@@ -1340,8 +1542,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           ),
           if (restaurant.isOpenOverride != null) ...[
             const SizedBox(height: 6),
-            const Text(
-              'Status diubah pemilik. Tekan tombol sebaliknya untuk kembali mengikuti jadwal.',
+            Text(
+              'Status diubah manual. Tekan "Ikuti Jadwal" untuk kembali '
+              'menggunakan jam operasional yang sudah diatur.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: Colors.blueGrey),
             ),
@@ -1376,7 +1579,8 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     final scheduledStatus = restaurant.scheduledIsOpenAt(DateTime.now());
     final bool? nextOverride = isResumingSchedule
         ? null
-        : restaurant.isOpenOverride ?? (isOpen == scheduledStatus ? null : isOpen);
+        : restaurant.isOpenOverride ??
+              (isOpen == scheduledStatus ? null : isOpen);
 
     if (nextOverride == restaurant.isOpenOverride &&
         isOpen == restaurant.effectiveIsOpen) {
@@ -1415,8 +1619,8 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                 const SizedBox(height: 16),
                 Text(
                   isResumingSchedule
-                      ? 'Override dibatalkan. Status resto kembali mengikuti jadwal operasional.'
-                      : 'Status resto diubah menjadi ${isOpen ? 'BUKA' : 'TUTUP'} dan akan bertahan sampai tombol sebaliknya ditekan.',
+                      ? 'Pengaturan manual dimatikan. Resto kembali mengikuti jam operasional yang sudah diatur.'
+                      : 'Status resto sekarang ${isOpen ? 'BUKA' : 'TUTUP'}. Tekan "Ikuti Jadwal" jika ingin kembali menggunakan jam operasional yang sudah diatur.',
                   style: const TextStyle(
                     color: AppColors.primaryOrange,
                     fontSize: 14,

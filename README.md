@@ -1,64 +1,120 @@
-# Nyam! Makan App Mobile
+# Nyam! Makan
 
-**Nyam! Makan** adalah aplikasi mobile berbasis Flutter yang dirancang untuk membantu pengguna menemukan restoran dan tempat makan sesuai preferensi mereka. Aplikasi ini berfokus pada pencarian informasi kuliner, penjelajahan menu, serta reservasi meja dalam satu platform.
+Nyam! Makan adalah aplikasi kuliner berbasis Flutter yang membantu pengguna
+menemukan restoran, menjelajahi menu, membaca ulasan, dan membuat reservasi.
+Aplikasi ini juga menyediakan fitur untuk pemilik restoran dan administrator.
 
-Nyam! Makan juga ditujukan untuk membantu pemilik restoran memperkenalkan usaha kulinernya kepada lebih banyak pelanggan melalui informasi restoran dan fitur promosi.
+## Fitur
 
-## Tujuan
+### Pengguna
 
-- Memudahkan pengguna menemukan restoran berdasarkan lokasi, jenis makanan, harga, dan preferensi lainnya.
-- Menyediakan informasi restoran, menu, harga, rating, dan ulasan.
-- Mempermudah proses reservasi meja.
-- Membantu restoran mempromosikan usaha dan mengelola informasi restoran.
-- Mengembangkan platform kuliner yang berfokus pada restoran lokal dan UMKM kuliner, khususnya di Kota Padang.
+- Mencari restoran dan menyaring hasil berdasarkan preferensi.
+- Melihat lokasi, informasi, menu, promo, dan ulasan restoran.
+- Menyimpan restoran dan menu ke daftar favorit.
+- Membuat dan memantau reservasi.
+- Melihat notifikasi di dalam aplikasi.
+- Bertanya kepada Asisten Nyam! tentang restoran, menu, promo, dan reservasi.
 
-## Fitur Utama
+### Pemilik restoran
 
-### 1. Pencarian Restoran
-Pengguna dapat mencari restoran berdasarkan kebutuhan dan preferensi kuliner mereka.
+- Mendaftarkan dan mengelola profil restoran serta menu.
+- Mengelola promo dan reservasi yang masuk.
+- Mengatur status buka atau tutup restoran.
+- Mengajukan layanan Premium & Boost melalui pembayaran QRIS manual dan
+  mengunggah bukti pembayaran untuk diperiksa administrator.
 
-### 2. Filter dan Rekomendasi Restoran
-Pengguna dapat menyaring pilihan restoran berdasarkan kriteria tertentu. Pengembangan aplikasi juga mencakup konsep rekomendasi restoran berbasis AI chatbot yang mempertimbangkan preferensi pengguna.
+### Administrator
 
-### 3. Informasi Restoran
-Pengguna dapat melihat informasi restoran, seperti profil, lokasi, menu, harga, foto, rating, dan ulasan.
+- Mengelola pengguna dan pengajuan restoran.
+- Menyetujui atau menolak pendaftaran, memberikan alasan, dan meninjau banding.
+- Mengatur QRIS Premium serta memeriksa bukti pembayaran dan status Boost.
 
-### 4. Reservasi Meja
-Pengguna dapat melakukan reservasi meja dengan menentukan informasi kunjungan, seperti tanggal, waktu, dan jumlah orang. Fitur ini dirancang untuk membantu pengguna merencanakan kunjungan ke restoran dengan lebih praktis.
+## Teknologi
 
-### 5. Informasi Ketersediaan Meja
-Fitur yang direncanakan untuk membantu pengguna mengetahui status ketersediaan meja dan mengurangi benturan antara reservasi dan pelanggan yang datang langsung.
+- **Flutter / Dart** untuk aplikasi.
+- **Firebase Authentication** untuk autentikasi.
+- **Cloud Firestore** untuk data aplikasi.
+- **Firebase AI Logic (Gemini)** untuk chatbot.
+- **Firebase Cloud Messaging (FCM)** untuk push notification.
+- **Cloud Functions for Firebase** untuk pemrosesan server Premium & Boost dan
+  pengiriman push notification.
 
-### 6. Promosi Restoran
-Restoran dapat memperkenalkan menu atau penawaran khusus untuk meningkatkan visibilitas usaha dan menjangkau calon pelanggan.
+## Persyaratan
 
-### 7. Pengelolaan Restoran
-Pemilik restoran dapat mengelola informasi restoran, menu, harga, promosi, serta reservasi yang masuk sesuai dengan fitur yang tersedia.
+- Flutter SDK dengan Dart yang memenuhi batasan di `pubspec.yaml` (Dart 3.9.2
+  atau lebih baru).
+- Node.js 22 jika akan memasang dependensi atau men-deploy Cloud Functions.
+- Project Firebase yang sudah dikonfigurasi untuk platform aplikasi yang akan
+  dijalankan.
 
-## Teknologi yang Digunakan
+## Menjalankan aplikasi
 
-- **Flutter** — pengembangan aplikasi mobile lintas platform.
-- **Dart** — bahasa pemrograman utama aplikasi.
-- **Firebase** — layanan backend untuk mendukung kebutuhan aplikasi, seperti autentikasi dan penyimpanan data sesuai layanan Firebase yang dikonfigurasi.
+1. Pastikan konfigurasi Firebase untuk platform tujuan mengarah ke project yang
+   benar. Jangan membagikan atau mengunggah private key/service account.
+2. Dari root repository, pasang dependensi Flutter:
 
-## Target Pengguna
+   ```sh
+   flutter pub get
+   ```
 
-- Pelajar dan mahasiswa
-- Pekerja
-- Keluarga
-- Pengguna yang ingin menemukan tempat makan sesuai preferensi
-- Pemilik restoran, kafe, rumah makan, dan UMKM kuliner
+3. Jalankan aplikasi:
 
-## Pengembangan Selanjutnya
+   ```sh
+   flutter run
+   ```
 
-Beberapa pengembangan yang dapat dilakukan pada Nyam! Makan meliputi:
+Untuk menjalankan tes Flutter:
 
-- Pengembangan AI chatbot untuk rekomendasi restoran berdasarkan preferensi pengguna.
-- Penyempurnaan fitur reservasi dan informasi ketersediaan meja.
-- Pengembangan fitur promosi untuk restoran.
-- Penyempurnaan pengelolaan data restoran dan menu.
-- Pengujian aplikasi bersama pengguna dan pemilik restoran.
+```sh
+flutter test
+```
 
-## Kontribusi
+## Cloud Functions dan layanan Firebase
 
-Pengembangan Nyam! Makan dilakukan sebagai proyek aplikasi mobile. Kontribusi, saran, dan masukan sangat terbuka untuk membantu meningkatkan kualitas serta pengalaman penggunaan aplikasi.
+Beberapa fitur memerlukan konfigurasi Firebase tambahan:
+
+- Push notification ke perangkat memerlukan FCM, izin notifikasi pada
+  perangkat, dan Cloud Function yang sudah di-deploy.
+- Premium & Boost memerlukan Cloud Functions di region `asia-southeast2`.
+  Pembayaran tetap dilakukan manual melalui QRIS; administrator memeriksa bukti
+  pembayaran sebelum Boost diaktifkan.
+- Chatbot memerlukan Firebase AI Logic dan akses Firestore sesuai aturan
+  keamanan project.
+
+Untuk memasang dependensi dan men-deploy fungsi yang tersedia di repository,
+gunakan Firebase CLI dari root project:
+
+```sh
+cd functions
+npm install
+cd ..
+firebase deploy --only functions
+```
+
+Cloud Functions for Firebase memerlukan paket Blaze dan akun billing. Biaya
+bergantung pada pemakaian dan layanan pendukung; lihat
+[panduan deployment dan akses admin](functions/README.md) sebelum men-deploy.
+Pastikan project Firebase yang dipilih benar. Jangan membuka akses Firestore
+untuk semua pengguna demi mengatasi masalah izin.
+
+## Struktur repository
+
+```text
+lib/
+  models/       Model data aplikasi
+  providers/    State management
+  screens/      Halaman aplikasi berdasarkan peran
+  services/     Integrasi Firebase dan layanan aplikasi
+  widgets/      Komponen UI bersama
+functions/      Cloud Functions untuk backend
+test/           Tes aplikasi
+assets/         Gambar dan aset aplikasi
+```
+
+## Catatan keamanan
+
+- Jangan menaruh credential server, service account key, atau rahasia API di
+  aplikasi Flutter.
+- Batasi akses Firestore berdasarkan pengguna dan perannya.
+- Sebelum mengaktifkan enforcement App Check, pastikan semua aplikasi yang
+  digunakan sudah terdaftar dan permintaannya terverifikasi.

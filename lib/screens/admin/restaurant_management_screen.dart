@@ -10,6 +10,8 @@ import 'user_management_screen.dart';
 import '../../utils/theme.dart';
 import '../../widgets/custom_bottom_nav_bar.dart';
 
+enum _SubmissionSortOrder { newestFirst, oldestFirst }
+
 class RestaurantManagementScreen extends StatefulWidget {
   const RestaurantManagementScreen({super.key});
 
@@ -21,6 +23,7 @@ class RestaurantManagementScreen extends StatefulWidget {
 class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late TabController _tabController;
+  _SubmissionSortOrder _submissionSortOrder = _SubmissionSortOrder.newestFirst;
 
   @override
   bool get wantKeepAlive => true;
@@ -62,6 +65,31 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
         backgroundColor: AppColors.primaryOrange,
         elevation: 0,
         foregroundColor: Colors.white,
+        actions: [
+          PopupMenuButton<_SubmissionSortOrder>(
+            tooltip: 'Urutkan pengajuan',
+            icon: const Icon(Icons.filter_list),
+            color: Colors.grey.shade100,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            onSelected: (sortOrder) {
+              setState(() => _submissionSortOrder = sortOrder);
+            },
+            itemBuilder: (context) => [
+              _buildSortMenuItem(
+                _SubmissionSortOrder.newestFirst,
+                'Terbaru',
+                Icons.arrow_downward,
+              ),
+              _buildSortMenuItem(
+                _SubmissionSortOrder.oldestFirst,
+                'Terlama',
+                Icons.arrow_upward,
+              ),
+            ],
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: Colors.white,
@@ -238,15 +266,58 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
       );
     }
 
+    final sortedRestaurants = List<Restaurant>.of(restaurants)
+      ..sort(_compareSubmissionDates);
+
     return RefreshIndicator(
       onRefresh: _loadRestaurants,
       child: ListView.builder(
-        itemCount: restaurants.length,
+        itemCount: sortedRestaurants.length,
         itemBuilder: (context, index) {
-          return _buildRestaurantCard(restaurants[index], status, provider);
+          return _buildRestaurantCard(
+            sortedRestaurants[index],
+            status,
+            provider,
+          );
         },
       ),
     );
+  }
+
+  PopupMenuItem<_SubmissionSortOrder> _buildSortMenuItem(
+    _SubmissionSortOrder sortOrder,
+    String label,
+    IconData icon,
+  ) {
+    final isSelected = _submissionSortOrder == sortOrder;
+    return PopupMenuItem(
+      value: sortOrder,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: AppColors.primaryOrange),
+          const SizedBox(width: 10),
+          Text(label),
+          if (isSelected) ...[
+            const SizedBox(width: 10),
+            const Icon(Icons.check, size: 18, color: AppColors.primaryOrange),
+          ],
+        ],
+      ),
+    );
+  }
+
+  int _compareSubmissionDates(Restaurant a, Restaurant b) {
+    final aCreatedAt = a.createdAt;
+    final bCreatedAt = b.createdAt;
+    if (aCreatedAt == null && bCreatedAt == null) return 0;
+    if (aCreatedAt == null) return 1;
+    if (bCreatedAt == null) return -1;
+
+    final newestFirst = bCreatedAt.compareTo(aCreatedAt);
+    return _submissionSortOrder == _SubmissionSortOrder.newestFirst
+        ? newestFirst
+        : -newestFirst;
   }
 
   Widget _buildRestaurantCard(
@@ -449,7 +520,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
         Expanded(
           child: ElevatedButton(
             onPressed: () => _verifyRestaurant(restaurant, provider),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Verifikasi', style: TextStyle(fontSize: 12)),
           ),
         ),
@@ -457,7 +531,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
         Expanded(
           child: ElevatedButton(
             onPressed: () => _rejectRestaurant(restaurant, provider),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Tolak', style: TextStyle(fontSize: 12)),
           ),
         ),
@@ -522,7 +599,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
         Expanded(
           child: ElevatedButton(
             onPressed: () => _reconsiderRestaurant(restaurant, provider),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Tinjau Ulang', style: TextStyle(fontSize: 12)),
           ),
         ),
@@ -560,7 +640,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
             Expanded(
               child: ElevatedButton(
                 onPressed: () => _verifyRestaurant(restaurant, provider),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  foregroundColor: Colors.white,
+                ),
                 child: const Text('Verifikasi', style: TextStyle(fontSize: 12)),
               ),
             ),
@@ -568,7 +651,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
             Expanded(
               child: ElevatedButton(
                 onPressed: () => _rejectRestaurant(restaurant, provider),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                ),
                 child: const Text('Tolak', style: TextStyle(fontSize: 12)),
               ),
             ),
@@ -645,7 +731,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
           width: double.infinity,
           child: ElevatedButton(
             onPressed: () => _reconsiderRestaurant(restaurant, provider),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blue,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Tinjau Ulang', style: TextStyle(fontSize: 12)),
           ),
         ),
@@ -795,7 +884,10 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
                 }
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Tolak'),
           ),
         ],

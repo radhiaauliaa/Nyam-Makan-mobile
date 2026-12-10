@@ -1,9 +1,11 @@
 // screens/user/search_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../providers/location_provider.dart';
 import '../../services/analytics_service.dart';
+import '../../services/search_history_service.dart';
 import '../../widgets/restaurant_card.dart';
 import 'favorite_screen.dart';
 import 'list_screen.dart';
@@ -20,6 +22,8 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final SearchHistoryService _searchHistoryService = SearchHistoryService();
+  List<String> _searchHistory = [];
   bool _locationInitialized = false;
 
   double _budgetValue = 0;
@@ -52,6 +56,7 @@ class _SearchScreenState extends State<SearchScreen> {
     AnalyticsService.logScreenView('search_screen');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<RestaurantProvider>().loadRestaurants();
+      _loadSearchHistory();
     });
   }
 
@@ -74,7 +79,23 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  void _performSearch() {
+  Future<void> _loadSearchHistory() async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+
+    try {
+      final history = await _searchHistoryService.getSearches(userId);
+      if (mounted) setState(() => _searchHistory = history);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Histori pencarian gagal dimuat.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _performSearch() async {
     final provider = context.read<RestaurantProvider>();
     final query = _searchController.text.trim();
 
@@ -84,6 +105,59 @@ class _SearchScreenState extends State<SearchScreen> {
         _searchMode = SearchMode.manual;
       });
       provider.searchRestaurants(query);
+
+      final userId = context.read<AuthProvider>().user?.id;
+      if (userId != null) {
+        try {
+          final history = await _searchHistoryService.addSearch(userId, query);
+          if (mounted) setState(() => _searchHistory = history);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Pencarian berhasil, tetapi histori gagal disimpan.'),
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  Future<void> _searchFromHistory(String query) async {
+    _searchController.text = query;
+    await _performSearch();
+  }
+
+  Future<void> _removeSearchFromHistory(String query) async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+
+    try {
+      final history = await _searchHistoryService.removeSearch(userId, query);
+      if (mounted) setState(() => _searchHistory = history);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Histori pencarian gagal dihapus.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _clearSearchHistory() async {
+    final userId = context.read<AuthProvider>().user?.id;
+    if (userId == null) return;
+
+    try {
+      await _searchHistoryService.clearSearches(userId);
+      if (mounted) setState(() => _searchHistory = []);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Histori pencarian gagal dihapus.')),
+        );
+      }
     }
   }
 
@@ -124,85 +198,46 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildHeader(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 30),
-      decoration: const BoxDecoration(
-        color: AppColors.primaryOrange,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(30),
-          bottomRight: Radius.circular(30),
-        ),
-      ),
-      child: Column(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+      child: Row(
         children: [
-          Row(
-            children: [
-              // Logo
-              Container(
-                width: 50,
-                height: 50,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Image.asset(
-                  'assets/nyam_makaan.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cari Restoran',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Text(
-                      'Nyam! Makaan',
-                      style: TextStyle(fontSize: 14, color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-              // Tombol kembali
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-                onPressed: _handleBackButton,
-              ),
-            ],
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            color: Colors.black87,
+            onPressed: _handleBackButton,
           ),
-          const SizedBox(height: 20),
-          // Search bar dalam header
-          Container(
-            height: 50,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(25),
-            ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Cari restoran atau makanan...',
-                border: InputBorder.none,
-                prefixIcon: Icon(Icons.search, color: AppColors.primaryOrange),
-                suffixIcon: _searchMode != SearchMode.initial
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.grey),
-                        onPressed: _clearFilters,
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 15,
-                ),
+          Expanded(
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(14),
               ),
-              onSubmitted: (value) => _performSearch(),
+              child: TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Cari restoran atau makanan...',
+                  border: InputBorder.none,
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: AppColors.primaryOrange,
+                  ),
+                  suffixIcon:
+                      _searchMode != SearchMode.initial ||
+                          _budgetValue > 0 ||
+                          _selectedCategory.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Hapus pencarian dan filter',
+                          icon: const Icon(Icons.close, color: Colors.grey),
+                          onPressed: _clearFilters,
+                        )
+                      : null,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onSubmitted: (_) => _performSearch(),
+              ),
             ),
           ),
         ],
@@ -278,6 +313,8 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_searchHistory.isNotEmpty) _buildSearchHistory(),
+          if (_searchHistory.isNotEmpty) const SizedBox(height: 24),
           // Budget Section - SIMPLE seperti awal
           _buildBudgetSection(),
           const SizedBox(height: 32),
@@ -285,6 +322,46 @@ class _SearchScreenState extends State<SearchScreen> {
           _buildCategoriesSection(),
         ],
       ),
+    );
+  }
+
+  Widget _buildSearchHistory() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Pencarian terbaru',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+            TextButton(
+              onPressed: _clearSearchHistory,
+              child: const Text(
+                'Hapus',
+                style: TextStyle(color: AppColors.primaryOrange),
+              ),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: _searchHistory.map((query) {
+            return InputChip(
+              avatar: const Icon(Icons.history, size: 18),
+              label: Text(query),
+              onPressed: () => _searchFromHistory(query),
+              onDeleted: () => _removeSearchFromHistory(query),
+              deleteIconColor: Colors.grey,
+              backgroundColor: Colors.white,
+              side: BorderSide(color: Colors.grey.shade300),
+            );
+          }).toList(),
+        ),
+      ],
     );
   }
 
@@ -423,8 +500,20 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             // Header untuk search manual
             Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               padding: const EdgeInsets.all(16),
-              color: Colors.grey[50],
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

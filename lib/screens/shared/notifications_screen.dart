@@ -1,9 +1,7 @@
 // screens/shared/notifications_screen.dart
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:timeago/timeago.dart' as timeago;
-import '../../providers/auth_provider.dart';
 import '../../services/fcm_service.dart';
 import '../../utils/theme.dart';
 
@@ -104,12 +102,16 @@ class NotificationsScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: isRead ? Colors.white : AppColors.lightOrange,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isRead ? Colors.grey.shade200 : AppColors.primaryOrange,
+          width: isRead ? 1 : 1.5,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
@@ -135,12 +137,15 @@ class NotificationsScreen extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: _getNotificationColor(type).withValues(alpha: 0.1),
+                    color: (isRead ? Colors.grey : _getNotificationColor(type))
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     _getNotificationIcon(type),
-                    color: _getNotificationColor(type),
+                    color: isRead
+                        ? Colors.grey.shade500
+                        : _getNotificationColor(type),
                     size: 24,
                   ),
                 ),
@@ -162,6 +167,9 @@ class NotificationsScreen extends StatelessWidget {
                                 fontWeight: isRead
                                     ? FontWeight.normal
                                     : FontWeight.bold,
+                                color: isRead
+                                    ? Colors.grey.shade600
+                                    : Colors.black87,
                               ),
                             ),
                           ),
@@ -181,7 +189,10 @@ class NotificationsScreen extends StatelessWidget {
 
                       Text(
                         body,
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isRead ? Colors.grey[400] : Colors.grey[600],
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -192,7 +203,7 @@ class NotificationsScreen extends StatelessWidget {
                           timeago.format(createdAt, locale: 'id'),
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey[400],
+                            color: isRead ? Colors.grey[400] : Colors.grey[500],
                           ),
                         ),
                       ],
@@ -209,6 +220,12 @@ class NotificationsScreen extends StatelessWidget {
 
   IconData _getNotificationIcon(String type) {
     switch (type) {
+      case 'reservation_new':
+        return Icons.event_available;
+      case 'review_new':
+        return Icons.star;
+      case 'payment_received':
+        return Icons.payments_outlined;
       case 'reservation_approved':
         return Icons.check_circle;
       case 'reservation_rejected':
@@ -226,6 +243,12 @@ class NotificationsScreen extends StatelessWidget {
 
   Color _getNotificationColor(String type) {
     switch (type) {
+      case 'reservation_new':
+        return Colors.blue;
+      case 'review_new':
+        return Colors.amber.shade800;
+      case 'payment_received':
+        return const Color(0xFF1B5E20);
       case 'reservation_approved':
       case 'reservation_confirmed':
         return Colors.green;

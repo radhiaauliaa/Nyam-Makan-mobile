@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../utils/theme.dart';
 import '../../models/restaurant_model.dart';
 import '../../providers/restaurant_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/cloudinary_service.dart';
 import 'manage_promo_screen.dart';
+import 'free_map_picker.dart';
 
 class EditRestaurantScreen extends StatefulWidget {
   const EditRestaurantScreen({super.key});
@@ -18,6 +20,12 @@ class EditRestaurantScreen extends StatefulWidget {
 }
 
 class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _addressController = TextEditingController();
+  final TextEditingController _categoryController = TextEditingController();
+  final TextEditingController _minPriceController = TextEditingController();
+  final TextEditingController _maxPriceController = TextEditingController();
+  final TextEditingController _licenseController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _openTimeController = TextEditingController();
   final TextEditingController _closeTimeController = TextEditingController();
@@ -25,7 +33,9 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
   final ImagePicker _picker = ImagePicker();
 
   late Restaurant _restaurant;
+  GeoPoint? _location;
   bool _isLoading = true;
+  String? _loadError;
   bool _isUploadingImage = false;
   bool _isUploadingMenuImage = false;
   List<String> _newImages = []; // Images restoran yang baru diupload
@@ -46,27 +56,65 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
 
     try {
       // Load restaurant data based on logged-in user
-      await restaurantProvider.loadCurrentRestaurant(auth.user!.id);
+      final ownerId = auth.user?.id;
+      if (ownerId == null) {
+        _loadError = 'Sesi login tidak ditemukan. Silakan login kembali.';
+        return;
+      }
+      await restaurantProvider.loadCurrentRestaurant(ownerId);
 
       if (restaurantProvider.currentRestaurant != null) {
         _restaurant = restaurantProvider.currentRestaurant!;
 
         // Set controller values from actual data
+        _nameController.text = _restaurant.name;
+        _addressController.text = _restaurant.address;
+        _categoryController.text = _restaurant.categories.isEmpty
+            ? _restaurant.category
+            : _restaurant.categories.join(', ');
+        _minPriceController.text =
+            _restaurant.priceRange?['min']?.toString() ?? '';
+        _maxPriceController.text =
+            _restaurant.priceRange?['max']?.toString() ?? '';
+        _licenseController.text = _restaurant.license ?? '';
         _phoneController.text = _restaurant.phone;
         _openTimeController.text = _restaurant.openTime;
         _closeTimeController.text = _restaurant.closeTime;
         _descriptionController.text = _restaurant.description;
+        _location = _restaurant.location;
 
         // Initialize newImages with existing images
         _newImages = List.from(_restaurant.images);
+      } else {
+        _loadError =
+            'Data restoran belum dapat dimuat. Silakan kembali dan coba lagi.';
       }
     } catch (e) {
-      print('Error loading restaurant data: $e');
+      debugPrint('Error loading restaurant data: $e');
+      _loadError =
+          'Data restoran belum dapat dimuat. Silakan kembali dan coba lagi.';
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _addressController.dispose();
+    _categoryController.dispose();
+    _minPriceController.dispose();
+    _maxPriceController.dispose();
+    _licenseController.dispose();
+    _phoneController.dispose();
+    _openTimeController.dispose();
+    _closeTimeController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
   }
 
   @override
@@ -75,6 +123,32 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
       return Scaffold(
         backgroundColor: Colors.white,
         body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_loadError != null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('Edit Profil Restoran'),
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black87,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_loadError!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Kembali'),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -249,6 +323,42 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _buildTextField(_nameController, 'Nama Restoran', Icons.restaurant),
+        _buildTextField(
+          _addressController,
+          'Alamat Restoran',
+          Icons.location_on_outlined,
+          maxLines: 2,
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _selectLocation,
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('Perbarui lokasi di peta'),
+          ),
+        ),
+        _buildTextField(
+          _categoryController,
+          'Kategori (pisahkan dengan koma)',
+          Icons.category_outlined,
+        ),
+        _buildTextField(
+          _minPriceController,
+          'Harga Minimum (Rp)',
+          Icons.payments_outlined,
+        ),
+        _buildTextField(
+          _maxPriceController,
+          'Harga Maksimum (Rp)',
+          Icons.payments_outlined,
+        ),
+        _buildTextField(
+          _licenseController,
+          'Link Surat Izin Usaha',
+          Icons.description_outlined,
+          maxLines: 2,
+        ),
         _buildTextField(_phoneController, 'Nomor Telepon', Icons.phone),
         _buildOperatingHours(),
         _buildTextField(
@@ -263,6 +373,23 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
         // _buildMenuImageUploadSection(), // Foto Menu
       ],
     );
+  }
+
+  Future<void> _selectLocation() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FreeMapPicker(initialLocation: _location),
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    final location = result['location'];
+    if (location is! GeoPoint) return;
+    setState(() {
+      _location = location;
+      _addressController.text = result['address']?.toString() ?? '';
+    });
   }
 
   Widget _buildPromoSection() {
@@ -410,6 +537,11 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
               Expanded(
                 child: TextField(
                   controller: _openTimeController,
+                  readOnly: true,
+                  onTap: () => _selectOperatingTime(
+                    _openTimeController,
+                    const TimeOfDay(hour: 8, minute: 0),
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Jam Buka',
                     border: OutlineInputBorder(),
@@ -421,6 +553,11 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
               Expanded(
                 child: TextField(
                   controller: _closeTimeController,
+                  readOnly: true,
+                  onTap: () => _selectOperatingTime(
+                    _closeTimeController,
+                    const TimeOfDay(hour: 22, minute: 0),
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Jam Tutup',
                     border: OutlineInputBorder(),
@@ -433,6 +570,36 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _selectOperatingTime(
+    TextEditingController controller,
+    TimeOfDay initialTime,
+  ) async {
+    final parts = controller.text.split(':');
+    final hour = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final minute = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    final selectedTime = await showTimePicker(
+      context: context,
+      initialTime: hour != null &&
+              minute != null &&
+              hour >= 0 &&
+              hour < 24 &&
+              minute >= 0 &&
+              minute < 60
+          ? TimeOfDay(hour: hour, minute: minute)
+          : initialTime,
+      initialEntryMode: TimePickerEntryMode.dial,
+      helpText: 'Pilih waktu (format 24 jam)',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (selectedTime == null || !mounted) return;
+    controller.text =
+        '${selectedTime.hour.toString().padLeft(2, '0')}:'
+        '${selectedTime.minute.toString().padLeft(2, '0')}';
   }
 
   Widget _buildImageUploadSection() {
@@ -879,6 +1046,37 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
 
   Future<void> _saveChanges() async {
     try {
+      final name = _nameController.text.trim();
+      final address = _addressController.text.trim();
+      final categories = _categoryController.text
+          .split(',')
+          .map((category) => category.trim())
+          .where((category) => category.isNotEmpty)
+          .toList();
+      final minimumPrice = double.tryParse(_minPriceController.text.trim());
+      final maximumPrice = double.tryParse(_maxPriceController.text.trim());
+      if (name.isEmpty || address.isEmpty || categories.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Nama, alamat, dan kategori restoran wajib diisi.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (minimumPrice == null ||
+          maximumPrice == null ||
+          minimumPrice < 0 ||
+          maximumPrice < minimumPrice) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Periksa kembali rentang harga restoran.'),
+          ),
+        );
+        return;
+      }
+
       final restaurantProvider = Provider.of<RestaurantProvider>(
         context,
         listen: false,
@@ -887,27 +1085,39 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
       // Build updated Restaurant instance (Restaurant is immutable)
       final updatedRestaurant = Restaurant(
         id: _restaurant.id,
-        name: _restaurant.name,
-        address: _restaurant.address,
-        category: _restaurant.category,
+        name: name,
+        address: address,
+        category: categories.first,
         rating: _restaurant.rating,
         totalReviews: _restaurant.totalReviews,
         distance: _restaurant.distance,
         estimatedTime: _restaurant.estimatedTime,
         discount: _restaurant.discount,
-        imageUrl: _restaurant.imageUrl,
+        imageUrl: _newImages.isNotEmpty
+            ? _newImages.first
+            : _restaurant.imageUrl,
         phone: _phoneController.text,
         openTime: _openTimeController.text,
         closeTime: _closeTimeController.text,
         description: _descriptionController.text,
         status: _restaurant.status,
+        rejectionReason: _restaurant.rejectionReason,
+        rejectionReasonCode: _restaurant.rejectionReasonCode,
+        rejectionCount: _restaurant.rejectionCount,
+        appealMessage: _restaurant.appealMessage,
+        appealStatus: _restaurant.appealStatus,
         images: _newImages, // Use updated images
         ownerId: _restaurant.ownerId,
-        categories: _restaurant.categories,
-        priceRange: _restaurant.priceRange,
-        openingHours: _restaurant.openingHours,
-        location: _restaurant.location,
-        license: _restaurant.license,
+        ownerEmail: _restaurant.ownerEmail,
+        owner: _restaurant.owner,
+        categories: categories,
+        priceRange: {'min': minimumPrice, 'max': maximumPrice},
+        openingHours: {
+          'open': _openTimeController.text,
+          'close': _closeTimeController.text,
+        },
+        location: _location,
+        license: _licenseController.text.trim(),
         createdAt: _restaurant.createdAt,
         updatedAt: DateTime.now(),
         accountName: _restaurant.accountName,
@@ -921,7 +1131,20 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
       );
 
       // Call provider to update the restaurant
-      await restaurantProvider.updateRestaurant(updatedRestaurant);
+      final updated = await restaurantProvider.updateRestaurant(
+        updatedRestaurant,
+      );
+      if (!updated) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Data restoran gagal disimpan. Periksa koneksi lalu coba lagi.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -931,8 +1154,14 @@ class _EditRestaurantScreenState extends State<EditRestaurantScreen> {
       );
       Navigator.pop(context);
     } catch (e) {
+      debugPrint('Error saving restaurant data: $e');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text(
+            'Data restoran gagal disimpan. Periksa kembali isian dan coba lagi.',
+          ),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

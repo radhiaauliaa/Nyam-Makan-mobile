@@ -88,4 +88,52 @@ void main() {
       isTrue,
     );
   });
+
+  test('rejected restaurant actions depend on its first rejection reason', () {
+    final incompleteRestaurant = Restaurant(
+      id: 'restaurant-1',
+      name: 'Test Resto',
+      address: 'Test address',
+      status: 'rejected',
+      rejectionCount: 1,
+      rejectionReasonCode: 'incomplete_information',
+    );
+    final locationRejectedRestaurant = Restaurant(
+      id: 'restaurant-2',
+      name: 'Test Resto',
+      address: 'Test address',
+      status: 'rejected',
+      rejectionCount: 1,
+      rejectionReasonCode: 'location_unverified',
+    );
+
+    expect(incompleteRestaurant.canEditAfterRejection, isTrue);
+    expect(incompleteRestaurant.canAppeal, isFalse);
+    expect(locationRejectedRestaurant.canEditAfterRejection, isFalse);
+    expect(locationRejectedRestaurant.canAppeal, isTrue);
+  });
+
+  test('second rejection and pending appeal disable owner actions', () {
+    final secondRejection = Restaurant(
+      id: 'restaurant-1',
+      name: 'Test Resto',
+      address: 'Test address',
+      status: 'rejected',
+      rejectionCount: 2,
+      rejectionReasonCode: 'incomplete_information',
+    );
+    final pendingAppeal = Restaurant(
+      id: 'restaurant-2',
+      name: 'Test Resto',
+      address: 'Test address',
+      status: 'appeal_pending',
+      rejectionCount: 1,
+      rejectionReasonCode: 'location_unverified',
+      appealStatus: 'pending',
+    );
+
+    expect(secondRejection.canEditAfterRejection, isFalse);
+    expect(secondRejection.canAppeal, isFalse);
+    expect(pendingAppeal.canAppeal, isFalse);
+  });
 }

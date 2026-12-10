@@ -238,8 +238,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: notification.isRead ? Colors.white : AppColors.primaryOrange,
+            color: Colors.white,
             border: Border(
+              left: BorderSide(
+                color: notification.isRead
+                    ? Colors.grey.shade300
+                    : AppColors.primaryOrange,
+                width: 4,
+              ),
               bottom: BorderSide(color: Colors.grey.shade200, width: 1),
             ),
           ),
@@ -253,13 +259,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 decoration: BoxDecoration(
                   color: _getNotificationColor(
                     notification.type,
-                  ).withValues(alpha: 0.1),
+                  ).withValues(alpha: notification.isRead ? 0.06 : 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Center(
-                  child: Text(
-                    notification.iconData,
-                    style: const TextStyle(fontSize: 24),
+                  child: Icon(
+                    _getNotificationIcon(notification.type),
+                    color: notification.isRead
+                        ? Colors.grey.shade500
+                        : _getNotificationColor(notification.type),
+                    size: 24,
                   ),
                 ),
               ),
@@ -279,6 +288,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   ? FontWeight.w500
                                   : FontWeight.bold,
                               fontSize: 14,
+                              color: notification.isRead
+                                  ? Colors.grey.shade600
+                                  : Colors.black87,
                             ),
                           ),
                         ),
@@ -298,7 +310,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       notification.message,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey[700],
+                        color: notification.isRead
+                            ? Colors.grey[400]
+                            : Colors.grey[700],
                         height: 1.4,
                       ),
                       maxLines: 2,
@@ -307,7 +321,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     const SizedBox(height: 4),
                     Text(
                       timeago.format(notification.createdAt, locale: 'id'),
-                      style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: notification.isRead
+                            ? Colors.grey[400]
+                            : Colors.grey[500],
+                      ),
                     ),
                   ],
                 ),
@@ -323,10 +342,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
     switch (type) {
       case NotificationModel.typeReservationApproved:
       case NotificationModel.typePaymentVerified:
+      case NotificationModel.typeRestaurantApproved:
         return Colors.green;
       case NotificationModel.typeReservationRejected:
       case NotificationModel.typePaymentRejected:
+      case NotificationModel.typeRestaurantRejected:
         return Colors.red;
+      case NotificationModel.typePaymentReceived:
+        return Colors.green.shade800;
       case NotificationModel.typeReservationNew:
         return Colors.blue;
       case NotificationModel.typeReviewNew:
@@ -337,6 +360,27 @@ class _NotificationScreenState extends State<NotificationScreen> {
         return AppColors.primaryOrange;
       default:
         return Colors.grey;
+    }
+  }
+
+  IconData _getNotificationIcon(String type) {
+    switch (type) {
+      case NotificationModel.typeReservationNew:
+        return Icons.event_available;
+      case NotificationModel.typeReviewNew:
+        return Icons.star;
+      case NotificationModel.typePaymentReceived:
+        return Icons.payments_outlined;
+      case NotificationModel.typeRestaurantApproved:
+        return Icons.check_circle_outline;
+      case NotificationModel.typeRestaurantRejected:
+        return Icons.cancel_outlined;
+      case NotificationModel.typeAppealSubmitted:
+      case NotificationModel.typeAppealApproved:
+      case NotificationModel.typeAppealRejected:
+        return Icons.gavel;
+      default:
+        return Icons.notifications;
     }
   }
 

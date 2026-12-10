@@ -173,7 +173,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
           body: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -382,6 +382,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
         ),
         const SizedBox(height: 8),
         PhoneNumberInput(
+          verticalContentPadding: 13,
           onChanged: (value) {
             _phoneController.text = value;
           },
@@ -463,7 +464,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: 16,
+                vertical: 13,
               ),
             ),
           ),
@@ -501,7 +502,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 16,
+                    vertical: 13,
                   ),
                 ),
                 validator: (value) {
@@ -547,7 +548,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 16,
+                    vertical: 13,
                   ),
                 ),
                 validator: (value) {
@@ -719,7 +720,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                     final menu = menus[index];
                     final currentQuantity = _getCurrentQuantity(menu['id']);
 
-                    return _buildMenuCard(menu, currentQuantity);
+                    return _buildMenuRow(menu, currentQuantity);
                   },
                 );
               },
@@ -755,108 +756,148 @@ class _ReservationScreenState extends State<ReservationScreen> {
     return existingSelection['quantity'] ?? 0;
   }
 
-  Widget _buildMenuCard(Map<String, dynamic> menu, int currentQuantity) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            // Info menu
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    menu['name'],
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    menu['description'],
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Rp ${menu['price'].toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+  Widget _buildMenuRow(Map<String, dynamic> menu, int currentQuantity) {
+    final imageUrl = menu['imageUrl']?.toString() ?? '';
 
-            // Tombol +/- dengan StatefulBuilder agar langsung update
-            StatefulBuilder(
-              builder: (context, setState) {
-                return Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Tombol minus
-                      IconButton(
-                        icon: const Icon(Icons.remove, size: 16),
-                        onPressed: currentQuantity > 0
-                            ? () {
-                                _decreaseMenuQuantity(menu);
-                                // Update state lokal
-                                setState(() {
-                                  currentQuantity = _getCurrentQuantity(
-                                    menu['id'],
-                                  );
-                                });
-                              }
-                            : null,
-                        color: currentQuantity > 0
-                            ? AppColors.primaryOrange
-                            : Colors.grey,
-                        padding: const EdgeInsets.all(4),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      menu['name']?.toString() ?? '',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
                       ),
-
-                      // Quantity
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          '$currentQuantity',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: currentQuantity > 0
-                                ? Colors.black
-                                : Colors.grey,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      menu['description']?.toString() ?? '',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Rp ${(menu['price'] as num).toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green,
+                            ),
+                          ),
+                        ),
+                        StatefulBuilder(
+                          builder: (context, setModalState) {
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildQuantityButton(
+                                  icon: Icons.remove,
+                                  enabled: currentQuantity > 0,
+                                  onPressed: () {
+                                    _decreaseMenuQuantity(menu);
+                                    setModalState(() {
+                                      currentQuantity = _getCurrentQuantity(
+                                        menu['id'],
+                                      );
+                                    });
+                                  },
+                                ),
+                                SizedBox(
+                                  width: 24,
+                                  child: Text(
+                                    '$currentQuantity',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: currentQuantity > 0
+                                          ? Colors.black
+                                          : Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                _buildQuantityButton(
+                                  icon: Icons.add,
+                                  enabled: true,
+                                  onPressed: () {
+                                    _increaseMenuQuantity(menu);
+                                    setModalState(() {
+                                      currentQuantity = _getCurrentQuantity(
+                                        menu['id'],
+                                      );
+                                    });
+                                  },
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: imageUrl.isEmpty
+                    ? Container(
+                        width: 84,
+                        height: 84,
+                        color: Colors.grey.shade100,
+                        child: const Icon(Icons.fastfood, color: Colors.grey),
+                      )
+                    : Image.network(
+                        imageUrl,
+                        width: 84,
+                        height: 84,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          width: 84,
+                          height: 84,
+                          color: Colors.grey.shade100,
+                          child: const Icon(
+                            Icons.fastfood,
+                            color: Colors.grey,
                           ),
                         ),
                       ),
-
-                      // Tombol plus
-                      IconButton(
-                        icon: const Icon(Icons.add, size: 16),
-                        onPressed: () {
-                          _increaseMenuQuantity(menu);
-                          // Update state lokal
-                          setState(() {
-                            currentQuantity = _getCurrentQuantity(menu['id']);
-                          });
-                        },
-                        color: AppColors.primaryOrange,
-                        padding: const EdgeInsets.all(4),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
+        Divider(height: 1, color: Colors.grey.shade200),
+      ],
+    );
+  }
+
+  Widget _buildQuantityButton({
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: 30,
+      height: 30,
+      child: IconButton(
+        onPressed: enabled ? onPressed : null,
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        visualDensity: VisualDensity.compact,
+        color: AppColors.primaryOrange,
+        disabledColor: Colors.grey,
+        icon: Icon(icon),
       ),
     );
   }
@@ -1260,8 +1301,9 @@ class _ReservationScreenState extends State<ReservationScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.lightOrange,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.grey.shade200),
                   ),
                   child: Row(
                     children: [
