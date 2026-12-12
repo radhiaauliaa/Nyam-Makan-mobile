@@ -13,11 +13,10 @@ import '../../providers/restaurant_provider.dart';
 import '../../models/restaurant_model.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../services/fcm_service.dart';
+import '../../services/in_app_notification_service.dart';
 import '../../services/analytics_service.dart';
-import '../../services/notification_service.dart';
 import '../shared/notifications_screen.dart';
-import '../../widgets/custom_bottom_nav_bar.dart';
+import '../../widgets/admin_bottom_nav_bar.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -189,7 +188,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               if (userId == null) return const SizedBox.shrink();
 
               return StreamBuilder<int>(
-                stream: FCMService.getUnreadNotificationsCount(userId),
+                stream: InAppNotificationService.getUnreadNotificationsCount(
+                  userId,
+                ),
                 builder: (context, snapshot) {
                   final unreadCount = snapshot.data ?? 0;
                   return Stack(
@@ -613,7 +614,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -646,34 +647,34 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   Widget _buildBottomNavBar(BuildContext context, int currentIndex) {
-    return CustomBottomNavBar(
+    return AdminBottomNavBar(
       currentIndex: currentIndex,
-      onTap: (index) {
-        _onBottomNavTap(context, index);
-      },
-      items: [
-        BottomNavItem(icon: Icons.home, label: 'Home'),
-        BottomNavItem(icon: Icons.people, label: 'Users'),
-        BottomNavItem(icon: Icons.restaurant, label: 'Resto'),
-      ],
+      onTap: (index) => _onBottomNavTap(context, index),
     );
   }
 
   void _onBottomNavTap(BuildContext context, int index) {
+    if (index == 0) return;
     switch (index) {
-      case 0: // Home - tetap di screen yang sama
-        break;
       case 1: // Users
-        Navigator.push(
+        Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (context) => const UserManagementScreen()),
         );
         break;
       case 2: // Resto
-        Navigator.push(
+        Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (context) => const RestaurantManagementScreen(),
+          ),
+        );
+        break;
+      case 3: // Premium
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const PremiumManagementScreen(),
           ),
         );
         break;

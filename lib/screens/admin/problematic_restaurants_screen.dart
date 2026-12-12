@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import '../../services/fcm_service.dart';
+import '../../services/in_app_notification_service.dart';
 import '../../utils/theme.dart';
 
 class ProblematicRestaurantsScreen extends StatefulWidget {
@@ -408,7 +408,7 @@ class _ProblematicRestaurantsScreenState
 
                   // Send push notification to owner
                   if (ownerId != null) {
-                    await FCMService.sendRestaurantSuspendedNotification(
+                    await InAppNotificationService.sendRestaurantSuspendedNotification(
                       ownerId: ownerId,
                       restaurantName: restaurantName,
                       suspensionReason: reason,

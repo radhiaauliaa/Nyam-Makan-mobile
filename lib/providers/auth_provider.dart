@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/user_model.dart';
-import '../services/fcm_service.dart';
 
 class AuthProvider with ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -191,14 +190,6 @@ class AuthProvider with ChangeNotifier {
       _isLoading = false;
       notifyListeners();
 
-      // Save FCM token
-      if (_user?.id != null) {
-        try {
-          await FCMService.saveTokenToFirestore(_user!.id);
-        } catch (e) {
-          print('Warning: Failed to save FCM token: $e');
-        }
-      }
     } on FirebaseAuthException catch (e) {
       final message = _getLoginAuthErrorMessage(e.code);
       _error = message;
@@ -301,15 +292,6 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     try {
       print('AuthProvider: Starting logout...');
-      final currentUserId = _user?.id ?? _auth.currentUser?.uid;
-      if (currentUserId != null) {
-        try {
-          await FCMService.removeCurrentDeviceToken(currentUserId);
-        } catch (e) {
-          print('Warning: Failed to remove device notification token: $e');
-        }
-      }
-
       // Reset state SEBELUM signOut
       _isLoading = false;
       _error = null;
@@ -521,15 +503,6 @@ class AuthProvider with ChangeNotifier {
 
       // Load user data
       await loadCurrentUser();
-
-      // Save FCM token
-      if (_user?.id != null) {
-        try {
-          await FCMService.saveTokenToFirestore(_user!.id);
-        } catch (e) {
-          print('Warning: Failed to save FCM token: $e');
-        }
-      }
 
       _isLoading = false;
       notifyListeners();

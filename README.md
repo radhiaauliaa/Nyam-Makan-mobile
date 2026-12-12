@@ -20,14 +20,16 @@ Aplikasi ini juga menyediakan fitur untuk pemilik restoran dan administrator.
 - Mendaftarkan dan mengelola profil restoran serta menu.
 - Mengelola promo dan reservasi yang masuk.
 - Mengatur status buka atau tutup restoran.
-- Mengajukan layanan Premium & Boost melalui pembayaran QRIS manual dan
-  mengunggah bukti pembayaran untuk diperiksa administrator.
+- Mengajukan layanan Premium & Boost melalui metode pembayaran yang dikonfigurasi
+  administrator (QRIS, transfer bank, atau e-wallet) dan mengunggah bukti untuk
+  diperiksa.
 
 ### Administrator
 
 - Mengelola pengguna dan pengajuan restoran.
 - Menyetujui atau menolak pendaftaran, memberikan alasan, dan meninjau banding.
-- Mengatur QRIS Premium serta memeriksa bukti pembayaran dan status Boost.
+- Mengatur QRIS, rekening bank, dan e-wallet Premium dari profil, serta
+  memeriksa bukti pembayaran dan status Boost.
 
 ## Teknologi
 
@@ -36,8 +38,7 @@ Aplikasi ini juga menyediakan fitur untuk pemilik restoran dan administrator.
 - **Cloud Firestore** untuk data aplikasi.
 - **Firebase AI Logic (Gemini)** untuk chatbot.
 - **Firebase Cloud Messaging (FCM)** untuk push notification.
-- **Cloud Functions for Firebase** untuk pemrosesan server Premium & Boost dan
-  pengiriman push notification.
+- **Cloud Functions for Firebase** untuk fungsi backend server-side.
 
 ## Persyaratan
 
@@ -75,9 +76,8 @@ Beberapa fitur memerlukan konfigurasi Firebase tambahan:
 
 - Push notification ke perangkat memerlukan FCM, izin notifikasi pada
   perangkat, dan Cloud Function yang sudah di-deploy.
-- Premium & Boost memerlukan Cloud Functions di region `asia-southeast2`.
-  Pembayaran tetap dilakukan manual melalui QRIS; administrator memeriksa bukti
-  pembayaran sebelum Boost diaktifkan.
+- Pembayaran Premium & Boost dilakukan manual melalui metode yang dikonfigurasi
+  admin; bukti pembayaran harus disetujui sebelum Boost diaktifkan.
 - Chatbot memerlukan Firebase AI Logic dan akses Firestore sesuai aturan
   keamanan project.
 

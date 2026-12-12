@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../models/user_model.dart';
-import '../../services/fcm_service.dart';
+import '../../services/in_app_notification_service.dart';
 import '../../utils/theme.dart';
 
 class ProblematicAccountsScreen extends StatefulWidget {
@@ -728,7 +728,7 @@ class _ProblematicAccountsScreenState extends State<ProblematicAccountsScreen>
                       });
 
                   // Send push notification
-                  await FCMService.sendAccountSuspendedNotification(
+                  await InAppNotificationService.sendAccountSuspendedNotification(
                     userId: userId,
                     suspensionReason: reason,
                     deletionDate: DateFormat('dd/MM/yyyy').format(deletionDate),

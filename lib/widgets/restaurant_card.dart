@@ -260,7 +260,8 @@ class _RestaurantCardState extends State<RestaurantCard> {
           if (endDate != null && !endDate.isAfter(now)) continue;
 
           final discount = (data['discount'] as num?)?.toDouble();
-          if (discount != null && discount > 0 &&
+          if (discount != null &&
+              discount > 0 &&
               (bestDiscount == null || discount > bestDiscount)) {
             bestDiscount = discount;
           }

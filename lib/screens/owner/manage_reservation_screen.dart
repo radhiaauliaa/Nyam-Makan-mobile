@@ -11,7 +11,6 @@ import '../../widgets/owner_bottom_nav_bar.dart';
 import 'owner_home_screen.dart';
 import 'manage_menu_screen.dart';
 import 'payment_settings_screen.dart';
-import '../../services/fcm_service.dart';
 import '../../services/analytics_service.dart';
 import 'package:intl/intl.dart';
 
@@ -141,8 +140,10 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
                             _buildReservationList([
                               ...reservationProvider
                                   .awaitingPaymentReservations,
-                              ...reservationProvider.waitingUserResponseReservations,
-                              ...reservationProvider.paymentRejectedReservations,
+                              ...reservationProvider
+                                  .waitingUserResponseReservations,
+                              ...reservationProvider
+                                  .paymentRejectedReservations,
                             ], 'waiting_user'),
                             _buildReservationList(
                               reservationProvider.confirmedReservations,
@@ -215,10 +216,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
                   isEnabled
                       ? 'Aktif — pengguna bisa mengajukan reservasi.'
                       : 'Nonaktif — reservasi baru tidak tersedia.',
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: Colors.black54, fontSize: 12),
                 ),
               ],
             ),
@@ -354,8 +352,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
         reservationProvider.awaitingPaymentReservations.length +
         reservationProvider.waitingUserResponseReservations.length +
         reservationProvider.paymentRejectedReservations.length;
-    final confirmedCount =
-        reservationProvider.confirmedReservations.length;
+    final confirmedCount = reservationProvider.confirmedReservations.length;
     final rejectedCount = reservationProvider.rejectedReservations.length;
     final totalCount = reservationProvider.restaurantReservationCount;
 
@@ -433,11 +430,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
     );
   }
 
-  Widget _buildStatItem(
-    String label,
-    String value,
-    Color color,
-  ) {
+  Widget _buildStatItem(String label, String value, Color color) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -456,10 +449,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 10,
-            color: Colors.grey,
-          ),
+          style: const TextStyle(fontSize: 10, color: Colors.grey),
         ),
       ],
     );
@@ -726,7 +716,8 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: reservation.paymentProofUrl != null &&
+                  onPressed:
+                      reservation.paymentProofUrl != null &&
                           reservation.paymentProofUrl!.isNotEmpty
                       ? () => _showPaymentProof(reservation)
                       : null,
@@ -1165,6 +1156,9 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primaryOrange,
+            ),
             child: const Text('Batal'),
           ),
           ElevatedButton(
@@ -1208,7 +1202,10 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
                 );
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Setujui'),
           ),
         ],
@@ -1221,6 +1218,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
     ReservationProvider reservationProvider,
   ) async {
     String? selectedReason;
+    String otherReasonDetails = '';
     final List<String> rejectionReasons = [
       'Tempat penuh',
       'Waktu tidak tersedia',
@@ -1233,14 +1231,25 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('Tolak Reservasi'),
+          scrollable: true,
+          title: const Text(
+            'Tolak Reservasi',
+            style: TextStyle(
+              color: AppColors.primaryOrange,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Pilih alasan penolakan:'),
+              const Text(
+                'Pilih alasan penolakan:',
+                style: TextStyle(color: Colors.black87),
+              ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: selectedReason,
+                style: const TextStyle(color: Colors.black87),
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(
@@ -1248,21 +1257,45 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
                     vertical: 8,
                   ),
                 ),
-                hint: const Text('Pilih alasan'),
+                hint: const Text(
+                  'Pilih alasan',
+                  style: TextStyle(color: Colors.black54),
+                ),
                 items: rejectionReasons.map((reason) {
                   return DropdownMenuItem(value: reason, child: Text(reason));
                 }).toList(),
                 onChanged: (value) {
                   setState(() {
                     selectedReason = value;
+                    if (value != 'Lainnya') otherReasonDetails = '';
                   });
                 },
               ),
+              if (selectedReason == 'Lainnya') ...[
+                const SizedBox(height: 12),
+                TextField(
+                  maxLines: 3,
+                  onChanged: (value) => otherReasonDetails = value,
+                  decoration: const InputDecoration(
+                    labelText: 'Keterangan penolakan',
+                    hintText: 'Tuliskan alasan penolakan',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primaryOrange,
+              ),
               child: const Text('Batal'),
             ),
             ElevatedButton(
@@ -1276,7 +1309,20 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
                   );
                   return;
                 }
+                if (selectedReason == 'Lainnya' &&
+                    otherReasonDetails.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Harap isi keterangan penolakan'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                  return;
+                }
 
+                final rejectionReason = selectedReason == 'Lainnya'
+                    ? 'Lainnya: ${otherReasonDetails.trim()}'
+                    : selectedReason!;
                 Navigator.pop(context);
 
                 // Show loading
@@ -1291,7 +1337,7 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
 
                 final success = await reservationProvider.rejectReservation(
                   reservation.id,
-                  selectedReason!,
+                  rejectionReason,
                 );
 
                 if (success && mounted) {
@@ -1315,7 +1361,10 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
               child: const Text('Tolak'),
             ),
           ],
@@ -1603,7 +1652,9 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
         children: [
           Icon(
             icon,
-            color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.5),
+            color: isSelected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.5),
             size: 24,
           ),
           const SizedBox(height: 4),
@@ -1611,7 +1662,9 @@ class _ManageReservationScreenState extends State<ManageReservationScreen>
             label,
             style: TextStyle(
               fontSize: 12,
-              color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.5),
+              color: isSelected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.5),
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),
           ),
@@ -1892,35 +1945,39 @@ class _ReservationDetailScreen extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: reservation.paymentProofUrl != null &&
+                      onPressed:
+                          reservation.paymentProofUrl != null &&
                               reservation.paymentProofUrl!.isNotEmpty
                           ? () => showDialog(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Bukti Pembayaran'),
-                                  content: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: Image.network(
-                                      reservation.paymentProofUrl!,
-                                      fit: BoxFit.contain,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              const Padding(
-                                        padding: EdgeInsets.all(24),
-                                        child: Text(
-                                          'Gambar bukti pembayaran tidak dapat dimuat',
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Bukti Pembayaran'),
+                                content: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    reservation.paymentProofUrl!,
+                                    fit: BoxFit.contain,
+                                    errorBuilder:
+                                        (
+                                          context,
+                                          error,
+                                          stackTrace,
+                                        ) => const Padding(
+                                          padding: EdgeInsets.all(24),
+                                          child: Text(
+                                            'Gambar bukti pembayaran tidak dapat dimuat',
+                                          ),
                                         ),
-                                      ),
-                                    ),
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: const Text('Tutup'),
-                                    ),
-                                  ],
                                 ),
-                              )
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    child: const Text('Tutup'),
+                                  ),
+                                ],
+                              ),
+                            )
                           : null,
                       icon: const Icon(Icons.receipt_long),
                       label: Text(

@@ -42,7 +42,7 @@ class Promo {
   });
 
   factory Promo.fromMap(Map<String, dynamic> map) {
-    // Kompatibilitas dengan data dummy lama yang memakai terms
+    // Keep reading legacy promotion documents that still use terms.
     String? note = map['note'];
     if (note == null && map['terms'] != null && map['terms'] is List) {
       final termsList = List<String>.from(map['terms']);
@@ -59,10 +59,14 @@ class Promo {
     if (minOrder == null && map['terms'] != null && map['terms'] is List) {
       for (final t in List<String>.from(map['terms'])) {
         final lower = t.toLowerCase();
-        if (lower.contains('50k') || lower.contains('50.000') || lower.contains('50000')) {
+        if (lower.contains('50k') ||
+            lower.contains('50.000') ||
+            lower.contains('50000')) {
           minOrder = 50000;
           break;
-        } else if (lower.contains('100k') || lower.contains('100.000') || lower.contains('100000')) {
+        } else if (lower.contains('100k') ||
+            lower.contains('100.000') ||
+            lower.contains('100000')) {
           minOrder = 100000;
           break;
         }
@@ -89,7 +93,10 @@ class Promo {
       minimumOrder: minOrder,
       note: note,
       startDate: parseDate(map['startDate'], DateTime.now()),
-      endDate: parseDate(map['endDate'], DateTime.now().add(const Duration(days: 30))),
+      endDate: parseDate(
+        map['endDate'],
+        DateTime.now().add(const Duration(days: 30)),
+      ),
       isActive: map['isActive'] ?? true,
       createdAt: parseDate(map['createdAt'], DateTime.now()),
       updatedAt: map['updatedAt'] != null

@@ -20,7 +20,7 @@ import 'payment_settings_screen.dart';
 import 'manage_promo_screen.dart';
 import 'premium_owner_screen.dart';
 import '../../providers/notification_provider.dart';
-import '../../services/fcm_service.dart';
+import '../../services/in_app_notification_service.dart';
 import '../../services/analytics_service.dart';
 import '../shared/notifications_screen.dart';
 import '../shared/auth_landing_screen.dart';
@@ -768,7 +768,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                   // Notification Badge with FCM
                   if (userId != null)
                     StreamBuilder<int>(
-                      stream: FCMService.getUnreadNotificationsCount(userId),
+                      stream: InAppNotificationService.getUnreadNotificationsCount(
+                        userId,
+                      ),
                       builder: (context, snapshot) {
                         final unreadCount = snapshot.data ?? 0;
                         return Stack(

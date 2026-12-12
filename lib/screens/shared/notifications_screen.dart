@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:timeago/timeago.dart' as timeago;
-import '../../services/fcm_service.dart';
+import '../../services/in_app_notification_service.dart';
 import '../../utils/theme.dart';
 
 class NotificationsScreen extends StatelessWidget {
@@ -22,7 +22,7 @@ class NotificationsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () async {
-              await FCMService.markAllAsRead(userId);
+              await InAppNotificationService.markAllAsRead(userId);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Semua notifikasi ditandai telah dibaca'),
@@ -35,7 +35,7 @@ class NotificationsScreen extends StatelessWidget {
         ],
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FCMService.getNotifications(userId),
+        stream: InAppNotificationService.getNotifications(userId),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -122,7 +122,7 @@ class NotificationsScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: () async {
             if (!isRead) {
-              await FCMService.markAsRead(notificationId);
+              await InAppNotificationService.markAsRead(notificationId);
             }
             // Handle navigation based on type
             _handleNotificationTap(context, type);
@@ -232,6 +232,14 @@ class NotificationsScreen extends StatelessWidget {
         return Icons.cancel;
       case 'reservation_confirmed':
         return Icons.event_available;
+      case 'premium_request_submitted':
+        return Icons.diamond_outlined;
+      case 'premium_request_approved':
+        return Icons.verified_outlined;
+      case 'premium_request_rejected':
+        return Icons.cancel_outlined;
+      case 'premium_boost_expiring':
+        return Icons.timer_outlined;
       case 'account_suspended':
         return Icons.block;
       case 'restaurant_suspended':
@@ -251,8 +259,14 @@ class NotificationsScreen extends StatelessWidget {
         return const Color(0xFF1B5E20);
       case 'reservation_approved':
       case 'reservation_confirmed':
+      case 'premium_request_approved':
         return Colors.green;
+      case 'premium_request_submitted':
+        return AppColors.primaryOrange;
+      case 'premium_boost_expiring':
+        return Colors.deepOrange;
       case 'reservation_rejected':
+      case 'premium_request_rejected':
       case 'account_suspended':
       case 'restaurant_suspended':
         return Colors.red;
