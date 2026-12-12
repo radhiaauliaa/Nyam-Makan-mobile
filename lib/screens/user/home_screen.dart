@@ -1,6 +1,5 @@
 // screens/user/home_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import '../../models/restaurant_model.dart';
 import '../../providers/restaurant_provider.dart';
@@ -14,12 +13,13 @@ import '../../widgets/restaurant_card.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
-import '../../services/fcm_service.dart';
+import '../../services/in_app_notification_service.dart';
 import '../../services/analytics_service.dart';
 import '../shared/notifications_screen.dart';
 import '../shared/chatbot_screen.dart';
 import '../../utils/theme.dart';
 import '../../widgets/custom_bottom_nav_bar.dart';
+import '../../widgets/premium_badge.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -86,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     // Error
-    if (restaurantProvider.error != null) {
+    if (restaurantProvider.error?.isNotEmpty == true) {
       return Scaffold(
         backgroundColor: Color(0xFFEEEEEE),
         body: Center(
@@ -115,11 +115,6 @@ class _HomeScreenState extends State<HomeScreen> {
             .where((restaurant) => restaurant.boostUntil?.isAfter(now) ?? false)
             .toList()
           ..sort((a, b) => a.distance.compareTo(b.distance));
-    final boostedRestaurants = activeBoosts.isNotEmpty
-        ? activeBoosts
-        : kDebugMode
-        ? allRestaurants.take(3).toList()
-        : const <Restaurant>[];
     return Scaffold(
       backgroundColor: const Color(0xFFEEEEEE),
       body: SafeArea(
@@ -134,8 +129,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (boostedRestaurants.isNotEmpty) ...[
-                      _buildSponsoredSection(boostedRestaurants),
+                    if (activeBoosts.isNotEmpty) ...[
+                      _buildSponsoredSection(activeBoosts),
                       const SizedBox(height: 24),
                     ],
                     _buildPromoSection(context),
@@ -220,7 +215,9 @@ class _HomeScreenState extends State<HomeScreen> {
               // Notification Badge with FCM
               if (userId != null)
                 StreamBuilder<int>(
-                  stream: FCMService.getUnreadNotificationsCount(userId),
+                  stream: InAppNotificationService.getUnreadNotificationsCount(
+                    userId,
+                  ),
                   builder: (context, snapshot) {
                     final unreadCount = snapshot.data ?? 0;
                     return Stack(
@@ -354,11 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
             scrollDirection: Axis.horizontal,
             itemCount: sponsoredRestaurants.length,
             itemBuilder: (context, index) =>
-                _buildPopularCard(
-                  context,
-                  sponsoredRestaurants[index],
-                  isSponsored: true,
-                ),
+                _buildPopularCard(context, sponsoredRestaurants[index]),
           ),
         ),
       ],
@@ -368,33 +361,97 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildPromoSection(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 54,
-      child: ElevatedButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => PromoScreen()),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryOrange,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+      height: 96,
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [
+                Color(0xFFFF8A31),
+                AppColors.primaryOrange,
+                AppColors.darkOrange,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33C34700),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
-          elevation: 0,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Text(
-              'Cek Promo',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => PromoScreen()),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Icon(
+                      Icons.local_offer_outlined,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Cek Promo',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Temukan promo menarik hari ini!',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFFFE8D6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: AppColors.primaryOrange,
+                      size: 22,
+                    ),
+                  ),
+                ],
               ),
             ),
-            SizedBox(width: 12),
-            Icon(Icons.arrow_forward, color: Colors.white),
-          ],
+          ),
         ),
       ),
     );
@@ -460,11 +517,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildPopularCard(
-    BuildContext context,
-    Restaurant restaurant, {
-    bool isSponsored = false,
-  }) {
+  Widget _buildPopularCard(BuildContext context, Restaurant restaurant) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -512,28 +565,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                if (isSponsored)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF673AB7),
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(9),
-                          topRight: Radius.circular(9),
-                          bottomLeft: Radius.circular(9),
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.star,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    ),
-                  ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: PremiumBadge(boostUntil: restaurant.boostUntil),
+                ),
               ],
             ),
             Padding(

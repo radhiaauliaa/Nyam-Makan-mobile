@@ -52,6 +52,11 @@ class NotificationModel {
   static const String typeAppealSubmitted = 'appeal_submitted';
   static const String typeAppealApproved = 'appeal_approved';
   static const String typeAppealRejected = 'appeal_rejected';
+  // Premium
+  static const String typePremiumRequestSubmitted = 'premium_request_submitted';
+  static const String typePremiumRequestApproved = 'premium_request_approved';
+  static const String typePremiumRequestRejected = 'premium_request_rejected';
+  static const String typePremiumBoostExpiring = 'premium_boost_expiring';
 
   factory NotificationModel.fromMap(Map<String, dynamic> map, String id) {
     return NotificationModel(
@@ -134,6 +139,14 @@ class NotificationModel {
         return '✔️';
       case typeAppealRejected:
         return '✖️';
+      case typePremiumRequestSubmitted:
+        return '💎';
+      case typePremiumRequestApproved:
+        return '✅';
+      case typePremiumRequestRejected:
+        return '❌';
+      case typePremiumBoostExpiring:
+        return '⏰';
       default:
         return '🔔';
     }

@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/user_model.dart';
 import '../../utils/theme.dart';
-import '../../widgets/custom_bottom_nav_bar.dart';
+import '../../widgets/admin_bottom_nav_bar.dart';
 import 'admin_home_screen.dart';
 import 'restaurant_management_screen.dart';
+import 'premium_management_screen.dart';
 
 class UserListScreen extends StatefulWidget {
   const UserListScreen({super.key});
@@ -203,7 +204,9 @@ class _UserListScreenState extends State<UserListScreen>
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: _getRoleColor(user.role).withValues(alpha: 0.2),
+                  backgroundColor: _getRoleColor(
+                    user.role,
+                  ).withValues(alpha: 0.2),
                   child: Icon(Icons.person, color: _getRoleColor(user.role)),
                 ),
                 const SizedBox(width: 12),
@@ -391,16 +394,9 @@ class _UserListScreenState extends State<UserListScreen>
   }
 
   Widget _buildBottomNavBar(BuildContext context, int currentIndex) {
-    return CustomBottomNavBar(
+    return AdminBottomNavBar(
       currentIndex: currentIndex,
-      onTap: (index) {
-        _onBottomNavTap(context, index);
-      },
-      items: [
-        BottomNavItem(icon: Icons.home, label: 'Home'),
-        BottomNavItem(icon: Icons.people, label: 'Users'),
-        BottomNavItem(icon: Icons.restaurant, label: 'Resto'),
-      ],
+      onTap: (index) => _onBottomNavTap(context, index),
     );
   }
 
@@ -419,6 +415,14 @@ class _UserListScreenState extends State<UserListScreen>
           context,
           MaterialPageRoute(
             builder: (context) => const RestaurantManagementScreen(),
+          ),
+        );
+        break;
+      case 3: // Premium
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const PremiumManagementScreen(),
           ),
         );
         break;

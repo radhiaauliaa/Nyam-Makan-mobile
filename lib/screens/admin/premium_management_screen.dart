@@ -1,13 +1,14 @@
-import 'dart:io';
-
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
-import '../../services/cloudinary_service.dart';
 import '../../services/premium_service.dart';
 import '../../utils/theme.dart';
+import '../../widgets/admin_bottom_nav_bar.dart';
+import 'admin_home_screen.dart';
+import 'restaurant_management_screen.dart';
+import 'user_management_screen.dart';
 
 class PremiumManagementScreen extends StatefulWidget {
   const PremiumManagementScreen({super.key});
@@ -17,9 +18,10 @@ class PremiumManagementScreen extends StatefulWidget {
       _PremiumManagementScreenState();
 }
 
-class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
+class _PremiumManagementScreenState extends State<PremiumManagementScreen>
+    with SingleTickerProviderStateMixin {
   final PremiumService _premiumService = PremiumService();
-  final ImagePicker _imagePicker = ImagePicker();
+  late final TabController _tabController;
   Map<String, dynamic>? _data;
   bool _isLoading = true;
   bool _isBusy = false;
@@ -28,7 +30,27 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _tabController = TabController(length: 3, vsync: this);
+    _initializeLocaleAndLoadData();
+  }
+
+  Future<void> _initializeLocaleAndLoadData() async {
+    try {
+      await initializeDateFormatting('id_ID');
+      if (mounted) await _loadData();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = _friendlyError(error);
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -53,66 +75,35 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
   }
 
   String _friendlyError(Object error) {
-    if (error is FirebaseFunctionsException) {
-      if (error.code == 'not-found') {
-        return 'Layanan Premium belum tersedia di server. Deploy Cloud '
-            'Functions ke region asia-southeast2 terlebih dahulu.';
-      }
+    if (error is FirebaseException) {
       if (error.code == 'permission-denied') {
-        return 'Akun admin belum memiliki akses Premium. Pastikan custom claim '
-            'admin sudah aktif dan token akun telah diperbarui.';
+        return 'Akun admin tidak memiliki izin untuk mengakses data Premium.';
       }
-      return error.message ?? 'Terjadi kesalahan pada layanan Premium.';
+      if (error.code == 'unavailable') {
+        return 'Tidak dapat terhubung ke Firebase. Periksa koneksi lalu coba lagi.';
+      }
+      return error.message ?? 'Terjadi kesalahan saat mengakses data Premium.';
+    }
+    if (error is StateError || error is ArgumentError) {
+      return error.toString().replaceFirst(
+        RegExp(r'^(Bad state|Invalid argument): '),
+        '',
+      );
     }
     return 'Gagal memuat data Premium. Periksa koneksi lalu coba lagi.';
   }
 
-  Future<void> _uploadQris() async {
-    final pickedImage = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 90,
-    );
-    if (pickedImage == null || !mounted) return;
-
-    setState(() => _isBusy = true);
-    try {
-      final imageUrl = await CloudinaryService.uploadImage(
-        File(pickedImage.path),
-        folder: 'premium_payment_settings',
-      );
-      if (imageUrl == null) {
-        throw Exception('QRIS gagal diunggah.');
-      }
-      await _premiumService.setQris(imageUrl);
-      await _loadData();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('QRIS pembayaran Premium berhasil diperbarui.'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal mengatur QRIS: ${_friendlyError(error)}'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isBusy = false);
-    }
-  }
-
-  Future<void> _reviewRequest(String requestId, String decision) async {
+  Future<void> _reviewRequest(
+    String requestId,
+    String decision, {
+    String? rejectionReason,
+  }) async {
     setState(() => _isBusy = true);
     try {
       await _premiumService.reviewRequest(
         requestId: requestId,
         decision: decision,
+        rejectionReason: rejectionReason,
       );
       await _loadData();
       if (!mounted) return;
@@ -137,6 +128,54 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
+  }
+
+  Future<void> _promptRejectionReason(String requestId) async {
+    final formKey = GlobalKey<FormState>();
+    var rejectionReason = '';
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Alasan Penolakan Premium'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            autofocus: true,
+            maxLines: 3,
+            onChanged: (value) => rejectionReason = value,
+            decoration: const InputDecoration(
+              labelText: 'Alasan penolakan',
+              hintText: 'Jelaskan alasan pengajuan ditolak',
+              alignLabelWithHint: true,
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Alasan penolakan wajib diisi.'
+                : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(dialogContext, rejectionReason.trim());
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Tolak Pengajuan'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || reason == null) return;
+    await _reviewRequest(requestId, 'rejected', rejectionReason: reason);
   }
 
   List<Map<String, dynamic>> _asMapList(dynamic value) {
@@ -166,8 +205,8 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final qrisImageUrl = _data?['qrisImageUrl'] as String?;
     final pendingRequests = _asMapList(_data?['pendingRequests']);
+    final rejectedRequests = _asMapList(_data?['rejectedRequests']);
     final activeBoosts = _asMapList(_data?['activeBoosts']);
 
     return Scaffold(
@@ -179,53 +218,63 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  if (_error != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.error_outline, color: Colors.red),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(_error!)),
-                          IconButton(
-                            tooltip: 'Coba lagi',
-                            onPressed: _loadData,
-                            icon: const Icon(Icons.refresh),
-                          ),
-                        ],
-                      ),
+          : Column(
+              children: [
+                if (_error != null)
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  _buildQrisCard(qrisImageUrl),
-                  const SizedBox(height: 20),
-                  _buildSectionTitle(
-                    'Menunggu verifikasi',
-                    pendingRequests.length,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.red),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_error!)),
+                        IconButton(
+                          tooltip: 'Coba lagi',
+                          onPressed: _loadData,
+                          icon: const Icon(Icons.refresh),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  if (pendingRequests.isEmpty)
-                    _buildEmptyCard('Belum ada pengajuan pembayaran.')
-                  else
-                    ...pendingRequests.map(_buildRequestCard),
-                  const SizedBox(height: 20),
-                  _buildSectionTitle('Boost aktif', activeBoosts.length),
-                  const SizedBox(height: 10),
-                  if (activeBoosts.isEmpty)
-                    _buildEmptyCard('Belum ada resto dengan boost aktif.')
-                  else
-                    ...activeBoosts.map(_buildActiveBoostCard),
-                ],
-              ),
+                Container(
+                  color: Colors.white,
+                  child: TabBar(
+                    controller: _tabController,
+                    labelColor: AppColors.primaryOrange,
+                    unselectedLabelColor: Colors.grey,
+                    indicatorColor: AppColors.primaryOrange,
+                    indicatorWeight: 3,
+                    labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                    tabs: [
+                      Tab(text: 'Verifikasi (${pendingRequests.length})'),
+                      Tab(text: 'Ditolak (${rejectedRequests.length})'),
+                      Tab(text: 'Boost Aktif (${activeBoosts.length})'),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildRequestList(
+                        pendingRequests,
+                        emptyMessage: 'Belum ada pengajuan untuk diverifikasi.',
+                        showActions: true,
+                      ),
+                      _buildRequestList(
+                        rejectedRequests,
+                        emptyMessage: 'Belum ada pengajuan yang ditolak.',
+                      ),
+                      _buildActiveBoostList(activeBoosts),
+                    ],
+                  ),
+                ),
+              ],
             ),
       floatingActionButton: _isBusy
           ? const FloatingActionButton(
@@ -237,73 +286,36 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
               ),
             )
           : null,
+      bottomNavigationBar: _buildBottomNavBar(context),
     );
   }
 
-  Widget _buildQrisCard(String? qrisImageUrl) {
-    final isConfigured = qrisImageUrl != null && qrisImageUrl.isNotEmpty;
-    return Card(
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'QRIS pembayaran Premium',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isConfigured
-                  ? 'Pemilik resto akan melihat QRIS ini saat mengajukan paket.'
-                  : 'Unggah QRIS platform agar pemilik resto dapat membayar.',
-              style: const TextStyle(color: Colors.black54),
-            ),
-            if (isConfigured) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: Image.network(
-                  qrisImageUrl,
-                  height: 180,
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _isBusy || _error != null ? null : _uploadQris,
-              icon: const Icon(Icons.qr_code),
-              label: Text(isConfigured ? 'Ganti QRIS' : 'Unggah QRIS'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildBottomNavBar(BuildContext context) {
+    return AdminBottomNavBar(
+      currentIndex: 3,
+      onTap: (index) {
+        if (index == 3) return;
 
-  Widget _buildSectionTitle(String title, int count) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ),
-        CircleAvatar(
-          radius: 13,
-          backgroundColor: AppColors.lightOrange,
-          child: Text(
-            '$count',
-            style: const TextStyle(
-              color: AppColors.darkOrange,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
+        final Widget destination;
+        switch (index) {
+          case 0:
+            destination = const AdminHomeScreen();
+            break;
+          case 1:
+            destination = const UserManagementScreen();
+            break;
+          case 2:
+            destination = const RestaurantManagementScreen();
+            break;
+          default:
+            return;
+        }
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => destination),
+        );
+      },
     );
   }
 
@@ -317,10 +329,59 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
     );
   }
 
-  Widget _buildRequestCard(Map<String, dynamic> request) {
+  Widget _buildRequestList(
+    List<Map<String, dynamic>> requests, {
+    required String emptyMessage,
+    bool showActions = false,
+  }) {
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: requests.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.all(16),
+              children: [_buildEmptyCard(emptyMessage)],
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: requests.length,
+              itemBuilder: (context, index) =>
+                  _buildRequestCard(requests[index], showActions: showActions),
+            ),
+    );
+  }
+
+  Widget _buildActiveBoostList(List<Map<String, dynamic>> boosts) {
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: boosts.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _buildEmptyCard('Belum ada resto dengan boost aktif.'),
+              ],
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: boosts.length,
+              itemBuilder: (context, index) =>
+                  _buildActiveBoostCard(boosts[index]),
+            ),
+    );
+  }
+
+  Widget _buildRequestCard(
+    Map<String, dynamic> request, {
+    bool showActions = false,
+  }) {
     final requestId = request['id']?.toString() ?? '';
     final proofUrl = request['paymentProofUrl']?.toString() ?? '';
     final durationMonths = request['durationMonths'] as num? ?? 1;
+    final paymentMethod = switch (request['paymentMethod']) {
+      'qris' => 'QRIS',
+      'bank_transfer' => 'Transfer bank',
+      'e_wallet' => 'E-wallet',
+      _ => 'Tidak tercatat',
+    };
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 10),
@@ -337,10 +398,26 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
             Text(
               '${durationMonths.toInt()} bulan • ${_formatCurrency(request['amount'])}',
             ),
+            Text('Metode pembayaran: $paymentMethod'),
             Text(
               'Dikirim ${_formatDate(request['createdAt'])}',
               style: const TextStyle(color: Colors.grey, fontSize: 12),
             ),
+            if (!showActions) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Ditolak ${_formatDate(request['reviewedAt'])}',
+                style: const TextStyle(color: Colors.red, fontSize: 12),
+              ),
+              if (request['rejectionReason'] is String &&
+                  (request['rejectionReason'] as String).trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Alasan penolakan: ${request['rejectionReason']}',
+                  style: const TextStyle(color: Colors.black87),
+                ),
+              ],
+            ],
             if (proofUrl.isNotEmpty) ...[
               const SizedBox(height: 10),
               GestureDetector(
@@ -367,28 +444,30 @@ class _PremiumManagementScreenState extends State<PremiumManagementScreen> {
                 style: TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _isBusy || requestId.isEmpty
-                        ? null
-                        : () => _reviewRequest(requestId, 'rejected'),
-                    child: const Text('Tolak'),
+            if (showActions) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _isBusy || requestId.isEmpty
+                          ? null
+                          : () => _promptRejectionReason(requestId),
+                      child: const Text('Tolak'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isBusy || requestId.isEmpty
-                        ? null
-                        : () => _reviewRequest(requestId, 'approved'),
-                    child: const Text('Setujui & Boost'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _isBusy || requestId.isEmpty
+                          ? null
+                          : () => _reviewRequest(requestId, 'approved'),
+                      child: const Text('Setujui & Boost'),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

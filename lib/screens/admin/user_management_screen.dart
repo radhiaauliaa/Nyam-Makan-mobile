@@ -4,9 +4,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'restaurant_management_screen.dart';
 import 'problematic_accounts_screen.dart';
 import 'problematic_restaurants_screen.dart';
+import 'premium_management_screen.dart';
+import 'admin_home_screen.dart';
 import '../../models/user_model.dart';
 import '../../utils/theme.dart';
-import '../../widgets/custom_bottom_nav_bar.dart';
+import '../../widgets/admin_bottom_nav_bar.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -701,14 +703,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   }
 
   Widget _buildBottomNavBar(BuildContext context, int currentIndex) {
-    return CustomBottomNavBar(
+    return AdminBottomNavBar(
       currentIndex: currentIndex,
       onTap: (index) {
         if (index == currentIndex) return; // Sudah di screen ini
 
         switch (index) {
           case 0: // Home
-            Navigator.pop(context); // Kembali ke home
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const AdminHomeScreen()),
+            );
             break;
           case 1: // Users - tetap di screen ini
             break;
@@ -720,13 +725,16 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               ),
             );
             break;
+          case 3: // Premium
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const PremiumManagementScreen(),
+              ),
+            );
+            break;
         }
       },
-      items: [
-        BottomNavItem(icon: Icons.home, label: 'Home'),
-        BottomNavItem(icon: Icons.people, label: 'Users'),
-        BottomNavItem(icon: Icons.restaurant, label: 'Resto'),
-      ],
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/user_model.dart';
 import '../../services/cloudinary_service.dart';
+import '../../services/premium_service.dart';
 import '../../utils/theme.dart';
 import '../../widgets/PhoneNumberInput.dart';
 
@@ -23,19 +24,61 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
+  final _bankNameController = TextEditingController();
+  final _bankAccountNumberController = TextEditingController();
+  final _bankAccountHolderController = TextEditingController();
+  final _eWalletNameController = TextEditingController();
+  final _eWalletNumberController = TextEditingController();
+  final _eWalletAccountHolderController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
 
   bool _isLoading = false;
   bool _isInitialized = false;
   bool _isUploadingImage = false;
+  bool _isLoadingQris = false;
+  bool _isUploadingQris = false;
+  bool _isSavingPaymentDetails = false;
+  String _selectedAdminPaymentMethod = 'bank_transfer';
   String? _newProfileImageUrl;
+  String? _premiumQrisImageUrl;
+  String? _qrisError;
+  String? _paymentDetailsError;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_isInitialized) {
       _loadUserData();
+      if (context.read<AuthProvider>().user?.role == 'Admin') {
+        _loadAdminPaymentSettings();
+      }
       _isInitialized = true;
+    }
+  }
+
+  Future<void> _loadAdminPaymentSettings() async {
+    setState(() {
+      _isLoadingQris = true;
+      _qrisError = null;
+    });
+    try {
+      final settings = await PremiumService().getAdminPaymentSettings();
+      if (!mounted) return;
+      setState(() {
+        _premiumQrisImageUrl = settings['qrisImageUrl'];
+        _bankNameController.text = settings['bankName'] ?? '';
+        _bankAccountNumberController.text = settings['bankAccountNumber'] ?? '';
+        _bankAccountHolderController.text = settings['bankAccountHolder'] ?? '';
+        _eWalletNameController.text = settings['eWalletName'] ?? '';
+        _eWalletNumberController.text = settings['eWalletNumber'] ?? '';
+        _eWalletAccountHolderController.text =
+            settings['eWalletAccountHolder'] ?? '';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _qrisError = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoadingQris = false);
     }
   }
 
@@ -57,6 +100,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
+    _bankNameController.dispose();
+    _bankAccountNumberController.dispose();
+    _bankAccountHolderController.dispose();
+    _eWalletNameController.dispose();
+    _eWalletNumberController.dispose();
+    _eWalletAccountHolderController.dispose();
     super.dispose();
   }
 
@@ -145,6 +194,55 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _saveAdminPaymentDetails() async {
+    if (_isSavingPaymentDetails) return;
+    setState(() {
+      _isSavingPaymentDetails = true;
+      _paymentDetailsError = null;
+    });
+
+    try {
+      final premiumService = PremiumService();
+      if (_selectedAdminPaymentMethod == 'bank_transfer') {
+        await premiumService.setBankTransferDetails(
+          bankName: _bankNameController.text,
+          bankAccountNumber: _bankAccountNumberController.text,
+          bankAccountHolder: _bankAccountHolderController.text,
+        );
+      } else if (_selectedAdminPaymentMethod == 'e_wallet') {
+        await premiumService.setEWalletDetails(
+          eWalletName: _eWalletNameController.text,
+          eWalletNumber: _eWalletNumberController.text,
+          eWalletAccountHolder: _eWalletAccountHolderController.text,
+        );
+      } else {
+        throw StateError('Pilih Transfer Bank atau E-wallet untuk menyimpan.');
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Detail pembayaran Premium berhasil disimpan.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst(
+        RegExp(r'^(Bad state|Invalid argument): '),
+        '',
+      );
+      setState(() => _paymentDetailsError = message);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan detail pembayaran: $message'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSavingPaymentDetails = false);
     }
   }
 
@@ -251,7 +349,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 16),
 
                     // Conditional fields berdasarkan role
-                    if (user.role == 'Pengguna' || user.role == 'Pemilik Resto') ...[
+                    if (user.role == 'Pengguna' ||
+                        user.role == 'Pemilik Resto') ...[
                       _buildTextField(
                         controller: _addressController,
                         label: 'Alamat',
@@ -263,6 +362,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                     // Info tambahan untuk Admin
                     if (user.role == 'Admin') ...[
+                      _buildAdminPaymentDetails(),
+                      const SizedBox(height: 16),
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -272,7 +373,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline, size: 16, color: Colors.blue[700]),
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: Colors.blue[700],
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -300,7 +405,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.restaurant, size: 16, color: Colors.green[700]),
+                            Icon(
+                              Icons.restaurant,
+                              size: 16,
+                              color: Colors.green[700],
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -328,7 +437,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.person, size: 16, color: Colors.orange[700]),
+                            Icon(
+                              Icons.person,
+                              size: 16,
+                              color: Colors.orange[700],
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -463,6 +576,302 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  Widget _buildAdminPaymentDetails() {
+    return Card(
+      color: Colors.grey[50],
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Metode pembayaran Premium',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pilih metode yang ingin diatur. Metode dengan detail lengkap akan tersedia bagi pemilik resto.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 8),
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Pilih metode',
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selectedAdminPaymentMethod,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'bank_transfer',
+                      child: Text('Transfer Bank'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'e_wallet',
+                      child: Text('E-Wallet'),
+                    ),
+                    DropdownMenuItem(value: 'qris', child: Text('QRIS')),
+                  ],
+                  onChanged:
+                      _isLoadingQris ||
+                          _isSavingPaymentDetails ||
+                          _isUploadingQris
+                      ? null
+                      : (method) {
+                          if (method == null) return;
+                          setState(() {
+                            _selectedAdminPaymentMethod = method;
+                            _paymentDetailsError = null;
+                          });
+                        },
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_isLoadingQris)
+              const Center(child: CircularProgressIndicator())
+            else if (_qrisError != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Gagal memuat pengaturan pembayaran: $_qrisError',
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Coba lagi',
+                    onPressed: _isUploadingQris
+                        ? null
+                        : _loadAdminPaymentSettings,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              )
+            else if (_selectedAdminPaymentMethod == 'bank_transfer') ...[
+              _buildTextField(
+                controller: _bankNameController,
+                label: 'Nama bank',
+                icon: Icons.account_balance,
+                compact: true,
+              ),
+              const SizedBox(height: 8),
+              _buildTextField(
+                controller: _bankAccountNumberController,
+                label: 'Nomor rekening',
+                icon: Icons.numbers,
+                keyboardType: TextInputType.number,
+                compact: true,
+              ),
+              const SizedBox(height: 8),
+              _buildTextField(
+                controller: _bankAccountHolderController,
+                label: 'Nama pemilik rekening',
+                icon: Icons.person_outline,
+                compact: true,
+              ),
+              _buildPaymentDetailsSaveButton('Simpan rekening bank'),
+            ] else if (_selectedAdminPaymentMethod == 'e_wallet') ...[
+              _buildTextField(
+                controller: _eWalletNameController,
+                label: 'Nama e-wallet',
+                icon: Icons.account_balance_wallet_outlined,
+                compact: true,
+              ),
+              const SizedBox(height: 8),
+              _buildTextField(
+                controller: _eWalletNumberController,
+                label: 'Nomor e-wallet',
+                icon: Icons.phone_android,
+                keyboardType: TextInputType.phone,
+                compact: true,
+              ),
+              const SizedBox(height: 8),
+              _buildTextField(
+                controller: _eWalletAccountHolderController,
+                label: 'Nama pemilik e-wallet',
+                icon: Icons.person_outline,
+                compact: true,
+              ),
+              _buildPaymentDetailsSaveButton('Simpan e-wallet'),
+            ] else
+              _buildAdminQrisSettings(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentDetailsSaveButton(String label) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_paymentDetailsError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _paymentDetailsError!,
+            style: const TextStyle(color: Colors.red),
+          ),
+        ],
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            onPressed: _isSavingPaymentDetails
+                ? null
+                : _saveAdminPaymentDetails,
+            icon: _isSavingPaymentDetails
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_outlined),
+            label: Text(label),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAdminQrisSettings() {
+    final qrisImageUrl = _premiumQrisImageUrl;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'QRIS ini akan ditampilkan kepada pemilik resto.',
+          style: TextStyle(color: Colors.black54),
+        ),
+        const SizedBox(height: 8),
+        if (qrisImageUrl != null && qrisImageUrl.isNotEmpty)
+          Center(
+            child: Image.network(
+              qrisImageUrl,
+              height: 160,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => const Text(
+                'Gambar QRIS tidak dapat ditampilkan.',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          )
+        else
+          const Text(
+            'QRIS belum diunggah.',
+            style: TextStyle(color: Colors.black54),
+          ),
+        const SizedBox(height: 12),
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: _isUploadingQris ? null : _pickAndUploadQris,
+            icon: _isUploadingQris
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.qr_code),
+            label: Text(
+              qrisImageUrl == null || qrisImageUrl.isEmpty
+                  ? 'Unggah QRIS'
+                  : 'Ganti QRIS',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickAndUploadQris() async {
+    final pickedImage = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 90,
+    );
+    if (pickedImage == null || !mounted) return;
+
+    final shouldUpload = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Pratinjau QRIS'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Pastikan gambar QRIS sudah benar sebelum diunggah.'),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: Image.file(
+                File(pickedImage.path),
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                    const Text('Pratinjau gambar tidak dapat ditampilkan.'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Unggah QRIS'),
+          ),
+        ],
+      ),
+    );
+    if (shouldUpload != true || !mounted) return;
+
+    setState(() {
+      _isUploadingQris = true;
+      _qrisError = null;
+    });
+    try {
+      final imageUrl = await CloudinaryService.uploadImage(
+        File(pickedImage.path),
+        folder: 'premium_payment_settings',
+      );
+      if (imageUrl == null) {
+        throw Exception('QRIS gagal diunggah.');
+      }
+      await PremiumService().setQris(imageUrl);
+      if (!mounted) return;
+      setState(() => _premiumQrisImageUrl = imageUrl);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('QRIS pembayaran Premium berhasil diperbarui.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _qrisError = error.toString());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengatur QRIS: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingQris = false);
+    }
+  }
+
   Future<void> _pickAndUploadProfileImage() async {
     // Show dialog untuk pilih sumber gambar
     final ImageSource? source = await showModalBottomSheet<ImageSource>(
@@ -481,7 +890,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   'Pilih Sumber Foto',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 ListTile(
                   leading: const Icon(
                     Icons.photo_library,
@@ -580,18 +989,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     int maxLines = 1,
     bool enabled = true,
     String? Function(String?)? validator,
+    bool compact = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 14,
+            fontSize: compact ? 13 : 14,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: compact ? 5 : 8),
         Container(
           decoration: BoxDecoration(
             border: Border.all(
@@ -608,6 +1018,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             enabled: enabled,
             validator: validator,
             decoration: InputDecoration(
+              isDense: compact,
               hintText: enabled ? 'Isikan $label' : label,
               hintStyle: TextStyle(
                 color: enabled ? Colors.grey : Colors.grey[500],
@@ -622,14 +1033,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               disabledBorder: InputBorder.none,
               errorBorder: InputBorder.none,
               focusedErrorBorder: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
+              contentPadding: EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: 16,
+                vertical: compact ? 10 : 16,
               ),
             ),
-            style: TextStyle(
-              color: enabled ? Colors.black : Colors.grey[600],
-            ),
+            style: TextStyle(color: enabled ? Colors.black : Colors.grey[600]),
           ),
         ),
       ],

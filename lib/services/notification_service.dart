@@ -6,7 +6,7 @@ class NotificationService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final String _collection = 'notifications';
 
-  // Create notification (compatible with FCMService format)
+  // Create notification in the same format as in-app notification entries.
   Future<void> createNotification({
     required String recipientId,
     required String recipientType,
@@ -17,12 +17,12 @@ class NotificationService {
   }) async {
     try {
       await _firestore.collection(_collection).add({
-        'userId': recipientId, // FCMService uses 'userId'
+        'userId': recipientId,
         'recipientId': recipientId, // Keep for backward compatibility
         'recipientType': recipientType,
         'type': type,
         'title': title,
-        'body': message, // FCMService uses 'body'
+        'body': message,
         'message': message, // Keep for backward compatibility
         'data': data ?? {},
         'isRead': false,
@@ -275,10 +275,7 @@ class NotificationService {
       title: 'Permohonan Pendaftaran Restoran Ditolak',
       message:
           'Pendaftaran "$restaurantName" ditolak. Alasan: $reason${rejectionCount >= 2 ? ' Penolakan ini merupakan keputusan final.' : ''}',
-      data: {
-        'restaurantId': restaurantId,
-        'rejectionCount': rejectionCount,
-      },
+      data: {'restaurantId': restaurantId, 'rejectionCount': rejectionCount},
     );
   }
 
@@ -316,6 +313,60 @@ class NotificationService {
       message:
           '$restaurantName telah membalas ulasan Anda. Lihat balasan dari pemilik restoran.',
       data: {'reviewId': reviewId},
+    );
+  }
+
+  Future<void> notifyAdminsNewPremiumRequest({
+    required String requestId,
+    required String restaurantId,
+    required String restaurantName,
+  }) async {
+    try {
+      final admins = await _firestore
+          .collection('users')
+          .where('role', isEqualTo: 'Admin')
+          .get();
+
+      for (final admin in admins.docs) {
+        await createNotification(
+          recipientId: admin.id,
+          recipientType: 'admin',
+          type: NotificationModel.typePremiumRequestSubmitted,
+          title: 'Pengajuan Premium Baru',
+          message:
+              'Pemilik "$restaurantName" mengirim pengajuan Premium yang perlu diverifikasi.',
+          data: {'requestId': requestId, 'restaurantId': restaurantId},
+        );
+      }
+    } catch (error) {
+      print('Error notifying admins about Premium request: $error');
+    }
+  }
+
+  Future<void> notifyPremiumRequestReviewed({
+    required String ownerId,
+    required String requestId,
+    required String restaurantId,
+    required String restaurantName,
+    required bool approved,
+    String? rejectionReason,
+  }) async {
+    final title = approved
+        ? 'Pengajuan Premium Disetujui'
+        : 'Pengajuan Premium Ditolak';
+    final message = approved
+        ? 'Pengajuan Premium untuk "$restaurantName" disetujui. Boost Premium telah diaktifkan.'
+        : 'Pengajuan Premium untuk "$restaurantName" ditolak. Alasan: ${rejectionReason?.trim().isNotEmpty == true ? rejectionReason!.trim() : 'Tidak ada alasan yang diberikan.'}';
+
+    await createNotification(
+      recipientId: ownerId,
+      recipientType: 'owner',
+      type: approved
+          ? NotificationModel.typePremiumRequestApproved
+          : NotificationModel.typePremiumRequestRejected,
+      title: title,
+      message: message,
+      data: {'requestId': requestId, 'restaurantId': restaurantId},
     );
   }
 

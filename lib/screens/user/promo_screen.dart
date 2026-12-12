@@ -244,10 +244,12 @@ class _PromoScreenState extends State<PromoScreen> {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryOrange : AppColors.lightOrange,
+          color: isSelected ? AppColors.primaryOrange : const Color(0xFFEEEEEE),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primaryOrange : AppColors.lightOrange,
+            color: isSelected
+                ? AppColors.primaryOrange
+                : AppColors.primaryOrange.withValues(alpha: 0.45),
           ),
         ),
         child: Column(
@@ -355,7 +357,8 @@ class _PromoScreenState extends State<PromoScreen> {
     // Tentukan URL gambar:
     // 1. Gambar menu (jika promo menu dan punya foto)
     // 2. Gambar resto (jika promo resto atau menu tidak punya foto)
-    final imageUrl = (firstMenu?.mainImage != null && firstMenu!.mainImage!.isNotEmpty)
+    final imageUrl =
+        (firstMenu?.mainImage != null && firstMenu!.mainImage!.isNotEmpty)
         ? firstMenu.mainImage!
         : (restaurant?.mainImageUrl ?? '');
 
@@ -462,8 +465,8 @@ class _PromoScreenState extends State<PromoScreen> {
                             restaurant?.category.isNotEmpty == true
                                 ? restaurant!.category
                                 : (restaurant?.categories.isNotEmpty == true
-                                    ? restaurant!.categories.join(', ')
-                                    : 'Kuliner'),
+                                      ? restaurant!.categories.join(', ')
+                                      : 'Kuliner'),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey.shade600,
@@ -476,7 +479,11 @@ class _PromoScreenState extends State<PromoScreen> {
                           // 3. Rating & Lokasi (seperti "⭐ 4.8 (872) • Padang" di Gambar 2)
                           Row(
                             children: [
-                              const Icon(Icons.star, color: Colors.amber, size: 14),
+                              const Icon(
+                                Icons.star,
+                                color: Colors.amber,
+                                size: 14,
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 '${restaurant?.rating ?? 0.0}',
@@ -496,9 +503,13 @@ class _PromoScreenState extends State<PromoScreen> {
                                 ),
                               ],
                               const SizedBox(width: 6),
-                              Text('•',
-                                  style: TextStyle(
-                                      color: Colors.grey.shade400, fontSize: 12)),
+                              Text(
+                                '•',
+                                style: TextStyle(
+                                  color: Colors.grey.shade400,
+                                  fontSize: 12,
+                                ),
+                              ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -532,8 +543,9 @@ class _PromoScreenState extends State<PromoScreen> {
                                   color: colors['background'] as Color,
                                   borderRadius: BorderRadius.circular(5),
                                   border: Border.all(
-                                    color: (colors['text'] as Color)
-                                        .withValues(alpha: 0.3),
+                                    color: (colors['text'] as Color).withValues(
+                                      alpha: 0.3,
+                                    ),
                                   ),
                                 ),
                                 child: Text(
@@ -577,8 +589,10 @@ class _PromoScreenState extends State<PromoScreen> {
                 if (isMenuPromo && firstMenu != null) ...[
                   const SizedBox(height: 10),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF8F3),
                       borderRadius: BorderRadius.circular(8),
@@ -688,8 +702,11 @@ class _PromoScreenState extends State<PromoScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.access_time,
-                            size: 13, color: Colors.grey.shade600),
+                        Icon(
+                          Icons.access_time,
+                          size: 13,
+                          color: Colors.grey.shade600,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           's.d. ${DateFormat('dd MMM yyyy').format(promo.endDate)}',
@@ -738,9 +755,9 @@ class _PromoScreenState extends State<PromoScreen> {
                                     MaterialPageRoute(
                                       builder: (context) =>
                                           RestaurantDetailScreen(
-                                        restaurant: restaurant,
-                                        selectedPromo: promo,
-                                      ),
+                                            restaurant: restaurant,
+                                            selectedPromo: promo,
+                                          ),
                                     ),
                                   );
                                 }
@@ -854,7 +871,8 @@ class _PromoScreenState extends State<PromoScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: _getPromoColors(promo.discount.toInt())['text'] as Color,
+                  color:
+                      _getPromoColors(promo.discount.toInt())['text'] as Color,
                   borderRadius: BorderRadius.circular(25),
                 ),
                 child: Text(
@@ -906,7 +924,10 @@ class _PromoScreenState extends State<PromoScreen> {
                             ? Image.network(
                                 restaurant.mainImageUrl,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.restaurant, color: Colors.grey),
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.restaurant,
+                                  color: Colors.grey,
+                                ),
                               )
                             : const Icon(Icons.restaurant, color: Colors.grey),
                       ),
@@ -948,7 +969,9 @@ class _PromoScreenState extends State<PromoScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.lightOrange.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.primaryOrange.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: AppColors.primaryOrange.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -960,11 +983,17 @@ class _PromoScreenState extends State<PromoScreen> {
                           width: 44,
                           height: 44,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, color: AppColors.primaryOrange),
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.fastfood,
+                            color: AppColors.primaryOrange,
+                          ),
                         ),
                       )
                     else
-                      const Icon(Icons.fastfood, color: AppColors.primaryOrange),
+                      const Icon(
+                        Icons.fastfood,
+                        color: AppColors.primaryOrange,
+                      ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -972,7 +1001,10 @@ class _PromoScreenState extends State<PromoScreen> {
                         children: [
                           Text(
                             menu.name,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                           Row(
                             children: [
@@ -1020,9 +1052,13 @@ class _PromoScreenState extends State<PromoScreen> {
             ),
 
             if (promo.minimumOrder != null && promo.minimumOrder! > 0)
-              _buildTermItem('Minimum pembelian ${Helpers.formatCurrency(promo.minimumOrder!)}'),
+              _buildTermItem(
+                'Minimum pembelian ${Helpers.formatCurrency(promo.minimumOrder!)}',
+              ),
 
-            _buildTermItem('Berlaku mulai ${DateFormat('dd MMM yyyy').format(promo.startDate)} hingga ${DateFormat('dd MMM yyyy').format(promo.endDate)}'),
+            _buildTermItem(
+              'Berlaku mulai ${DateFormat('dd MMM yyyy').format(promo.startDate)} hingga ${DateFormat('dd MMM yyyy').format(promo.endDate)}',
+            ),
 
             if (promo.note != null && promo.note!.isNotEmpty)
               _buildTermItem('Catatan: ${promo.note!}'),
@@ -1063,7 +1099,8 @@ class _PromoScreenState extends State<PromoScreen> {
                         : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor:
-                          _getPromoColors(promo.discount.toInt())['text'] as Color,
+                          _getPromoColors(promo.discount.toInt())['text']
+                              as Color,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(

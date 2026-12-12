@@ -7,8 +7,10 @@ import '../../services/user_service.dart';
 import '../../models/user_model.dart';
 import 'verification_screen.dart';
 import 'user_management_screen.dart';
+import 'premium_management_screen.dart';
+import 'admin_home_screen.dart';
 import '../../utils/theme.dart';
-import '../../widgets/custom_bottom_nav_bar.dart';
+import '../../widgets/admin_bottom_nav_bar.dart';
 
 enum _SubmissionSortOrder { newestFirst, oldestFirst }
 
@@ -1071,14 +1073,17 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
   }
 
   Widget _buildBottomNavBar(BuildContext context, int currentIndex) {
-    return CustomBottomNavBar(
+    return AdminBottomNavBar(
       currentIndex: currentIndex,
       onTap: (index) {
         if (index == currentIndex) return; // Sudah di screen ini
 
         switch (index) {
           case 0: // Home
-            Navigator.pop(context); // Kembali ke home
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const AdminHomeScreen()),
+            );
             break;
           case 1: // Users
             Navigator.pushReplacement(
@@ -1090,13 +1095,16 @@ class _RestaurantManagementScreenState extends State<RestaurantManagementScreen>
             break;
           case 2: // Resto - tetap di screen ini
             break;
+          case 3: // Premium
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const PremiumManagementScreen(),
+              ),
+            );
+            break;
         }
       },
-      items: [
-        BottomNavItem(icon: Icons.home, label: 'Home'),
-        BottomNavItem(icon: Icons.people, label: 'Users'),
-        BottomNavItem(icon: Icons.restaurant, label: 'Resto'),
-      ],
     );
   }
 }

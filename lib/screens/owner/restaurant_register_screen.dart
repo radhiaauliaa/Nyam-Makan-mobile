@@ -501,11 +501,6 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Note: Untuk demo, menggunakan lokasi default Jakarta',
-          style: TextStyle(fontSize: 12, color: Colors.grey),
-        ),
       ],
     );
   }
@@ -1237,12 +1232,6 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
       }
     } catch (e) {
       _showError('Gagal mendapatkan lokasi: $e');
-
-      // Fallback ke default location
-      setState(() {
-        _location = const GeoPoint(-6.2088, 106.8456);
-        _addressController.text = 'Jakarta, Indonesia (default)';
-      });
     }
   }
 
@@ -1281,7 +1270,8 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
       return;
     }
 
-    if (_addressController.text.isEmpty) {
+    final location = _location;
+    if (location == null || _addressController.text.trim().isEmpty) {
       _showError('Harap pilih lokasi pada peta untuk mengisi alamat');
       return;
     }
@@ -1308,9 +1298,6 @@ class _RestaurantRegisterScreenState extends State<RestaurantRegisterScreen> {
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty)
           .toList();
-
-      // Gunakan lokasi default jika belum dipilih
-      final location = _location ?? const GeoPoint(-6.2088, 106.8456);
 
       // Create restaurant object menggunakan constructor yang ada
       final restaurant = Restaurant(

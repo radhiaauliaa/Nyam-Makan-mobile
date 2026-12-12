@@ -343,11 +343,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
       case NotificationModel.typeReservationApproved:
       case NotificationModel.typePaymentVerified:
       case NotificationModel.typeRestaurantApproved:
+      case NotificationModel.typePremiumRequestApproved:
         return Colors.green;
       case NotificationModel.typeReservationRejected:
       case NotificationModel.typePaymentRejected:
       case NotificationModel.typeRestaurantRejected:
+      case NotificationModel.typePremiumRequestRejected:
         return Colors.red;
+      case NotificationModel.typePremiumRequestSubmitted:
+        return AppColors.primaryOrange;
+      case NotificationModel.typePremiumBoostExpiring:
+        return Colors.deepOrange;
       case NotificationModel.typePaymentReceived:
         return Colors.green.shade800;
       case NotificationModel.typeReservationNew:
@@ -375,6 +381,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
         return Icons.check_circle_outline;
       case NotificationModel.typeRestaurantRejected:
         return Icons.cancel_outlined;
+      case NotificationModel.typePremiumRequestSubmitted:
+        return Icons.diamond_outlined;
+      case NotificationModel.typePremiumRequestApproved:
+        return Icons.verified_outlined;
+      case NotificationModel.typePremiumRequestRejected:
+        return Icons.cancel_outlined;
+      case NotificationModel.typePremiumBoostExpiring:
+        return Icons.timer_outlined;
       case NotificationModel.typeAppealSubmitted:
       case NotificationModel.typeAppealApproved:
       case NotificationModel.typeAppealRejected:

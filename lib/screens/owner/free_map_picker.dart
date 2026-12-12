@@ -22,6 +22,7 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
   bool _isLocationSelected = false;
   String _address = 'Tap pada peta untuk memilih lokasi';
   bool _isLoadingAddress = false;
+  bool _isAddressAvailable = false;
 
   @override
   void initState() {
@@ -37,11 +38,13 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
       _isLocationSelected = true;
 
       // Load address for initial location
+      _isLoadingAddress = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _getAddressFromLatLng(_selectedLocation!);
       });
     } else {
-      _selectedLocation = const LatLng(-6.2088, 106.8456); // Jakarta default
+      // Start the map in Indonesia, but do not select a location automatically.
+      _selectedLocation = const LatLng(-6.2088, 106.8456);
     }
   }
 
@@ -53,7 +56,7 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
         backgroundColor: AppColors.primaryOrange,
         foregroundColor: Colors.white,
         actions: [
-          if (_isLocationSelected)
+          if (_isLocationSelected && !_isLoadingAddress && _isAddressAvailable)
             IconButton(
               icon: const Icon(Icons.check, color: Colors.white),
               onPressed: () {
@@ -80,6 +83,7 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
                 setState(() {
                   _selectedLocation = point;
                   _isLocationSelected = true;
+                  _isAddressAvailable = false;
                 });
                 _getAddressFromLatLng(point); // Ambil alamat otomatis
               },
@@ -239,6 +243,7 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
         setState(() {
           _selectedLocation = LatLng(position.latitude, position.longitude);
           _isLocationSelected = true;
+          _isAddressAvailable = false;
         });
 
         _mapController.move(_selectedLocation!, 15.0);
@@ -254,17 +259,11 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
         );
       }
     } catch (e) {
-      // Fallback ke lokasi default jika GPS gagal
       if (mounted) {
-        setState(() {
-          _selectedLocation = const LatLng(-6.2088, 106.8456);
-          _isLocationSelected = true;
-        });
-
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Menggunakan lokasi default Jakarta'),
-            backgroundColor: AppColors.primaryOrange,
+          SnackBar(
+            content: Text('Gagal mendapatkan lokasi: $e'),
+            backgroundColor: Colors.red,
           ),
         );
       }
@@ -275,57 +274,44 @@ class _FreeMapPickerState extends State<FreeMapPicker> {
   Future<void> _getAddressFromLatLng(LatLng position) async {
     setState(() {
       _isLoadingAddress = true;
+      _isAddressAvailable = false;
     });
 
     try {
-      // Gunakan placemarkFromCoordinates langsung
-      List<Placemark> placemarks = await placemarkFromCoordinates(
+      final placemarks = await placemarkFromCoordinates(
         position.latitude,
         position.longitude,
       );
 
-      if (placemarks.isNotEmpty && mounted) {
-        Placemark place = placemarks[0];
-
-        // Build address from placemark
-        String address = '';
-
-        if (place.street != null && place.street!.isNotEmpty) {
-          address += place.street!;
-        }
-
-        if (place.subLocality != null && place.subLocality!.isNotEmpty) {
-          if (address.isNotEmpty) address += ', ';
-          address += place.subLocality!;
-        }
-
-        if (place.locality != null && place.locality!.isNotEmpty) {
-          if (address.isNotEmpty) address += ', ';
-          address += place.locality!;
-        }
-
-        if (place.subAdministrativeArea != null &&
-            place.subAdministrativeArea!.isNotEmpty) {
-          if (address.isNotEmpty) address += ', ';
-          address += place.subAdministrativeArea!;
-        }
-
-        if (place.administrativeArea != null &&
-            place.administrativeArea!.isNotEmpty) {
-          if (address.isNotEmpty) address += ', ';
-          address += place.administrativeArea!;
-        }
-
-        if (place.country != null && place.country!.isNotEmpty) {
-          if (address.isNotEmpty) address += ', ';
-          address += place.country!;
-        }
-
+      if (!mounted) return;
+      if (placemarks.isEmpty) {
         setState(() {
-          _address = address.isNotEmpty ? address : 'Alamat tidak ditemukan';
+          _address = 'Alamat tidak ditemukan';
           _isLoadingAddress = false;
         });
+        return;
       }
+
+      final place = placemarks.first;
+      final address =
+          <String?>[
+                place.street,
+                place.subLocality,
+                place.locality,
+                place.subAdministrativeArea,
+                place.administrativeArea,
+                place.country,
+              ]
+              .whereType<String>()
+              .map((part) => part.trim())
+              .where((part) => part.isNotEmpty)
+              .join(', ');
+
+      setState(() {
+        _address = address.isNotEmpty ? address : 'Alamat tidak ditemukan';
+        _isAddressAvailable = address.isNotEmpty;
+        _isLoadingAddress = false;
+      });
     } catch (e) {
       if (mounted) {
         setState(() {
