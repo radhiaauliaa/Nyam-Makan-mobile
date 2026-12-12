@@ -121,12 +121,12 @@ class RestaurantService {
     }
   }
 
-  // PERBAIKI: getPopularRestaurants
   Future<List<Restaurant>> getPopularRestaurants() async {
     try {
       QuerySnapshot snapshot = await _firestore
           .collection('restaurants')
           .where('status', isEqualTo: 'verified')
+          .where('rating', isGreaterThan: 0)
           .orderBy('rating', descending: true)
           .limit(3)
           .get();
@@ -296,8 +296,7 @@ class RestaurantService {
           final rejectionCount =
               (currentData['rejectionCount'] as num?)?.toInt() ?? 1;
           if (rejectionCount != 1 ||
-              currentData['rejectionReasonCode'] !=
-                  'incomplete_information') {
+              currentData['rejectionReasonCode'] != 'incomplete_information') {
             throw StateError(
               'Perbaikan data tidak tersedia untuk status pengajuan ini.',
             );
@@ -366,14 +365,11 @@ class RestaurantService {
       final batch = _firestore.batch();
       batch.update(restaurantRef, updateData);
       final ownerId = restaurantData['ownerId'];
-      if (status == 'verified' &&
-          ownerId is String &&
-          ownerId.isNotEmpty) {
-        batch.set(
-          _firestore.collection('users').doc(ownerId),
-          {'status': 'active', 'updatedAt': Timestamp.now()},
-          SetOptions(merge: true),
-        );
+      if (status == 'verified' && ownerId is String && ownerId.isNotEmpty) {
+        batch.set(_firestore.collection('users').doc(ownerId), {
+          'status': 'active',
+          'updatedAt': Timestamp.now(),
+        }, SetOptions(merge: true));
       }
       await batch.commit();
     } catch (e) {
@@ -398,8 +394,7 @@ class RestaurantService {
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(restaurantRef);
       final data = snapshot.data();
-      final rejectionCount =
-          (data?['rejectionCount'] as num?)?.toInt() ?? 1;
+      final rejectionCount = (data?['rejectionCount'] as num?)?.toInt() ?? 1;
       final reasonCode = data?['rejectionReasonCode'];
       final appealStatus = data?['appealStatus'];
       if (!snapshot.exists ||
@@ -424,6 +419,7 @@ class RestaurantService {
       });
     });
   }
+
   // Get verified restaurants
   Future<List<Restaurant>> getVerifiedRestaurants() async {
     try {
