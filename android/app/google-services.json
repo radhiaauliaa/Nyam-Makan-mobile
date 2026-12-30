@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "947221119678-tuv7j9sdbav8k14g7grg84mjsdfqorec.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.nyam_makaaan2",
+            "certificate_hash": "d33085cf07be59abd9d46523edfe214503e5baa9"
+          }
+        },
+        {
           "client_id": "947221119678-k0qu6bpnklped3s3vlgccevj2rf6f7ve.apps.googleusercontent.com",
           "client_type": 3
         }

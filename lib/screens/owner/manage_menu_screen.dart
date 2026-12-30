@@ -393,13 +393,6 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
     showDialog(
       context: context,
       builder: (context) => AddEditMenuDialog(
-        onSave: (newItem) {
-          final menuProvider = Provider.of<MenuProvider>(
-            context,
-            listen: false,
-          );
-          menuProvider.createMenuItem(newItem);
-        },
         restaurantId: restaurantProvider.currentRestaurant!.id,
       ),
     );
@@ -410,13 +403,6 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
       context: context,
       builder: (context) => AddEditMenuDialog(
         menuItem: menuItem,
-        onSave: (updatedItem) {
-          final menuProvider = Provider.of<MenuProvider>(
-            context,
-            listen: false,
-          );
-          menuProvider.updateMenuItem(updatedItem);
-        },
         restaurantId: menuItem.restaurantId,
       ),
     );
@@ -554,13 +540,11 @@ class _ManageMenuScreenState extends State<ManageMenuScreen> {
 
 class AddEditMenuDialog extends StatefulWidget {
   final Menu? menuItem;
-  final Function(Menu) onSave;
   final String restaurantId;
 
   const AddEditMenuDialog({
     super.key,
     this.menuItem,
-    required this.onSave,
     required this.restaurantId,
   });
 
@@ -1092,9 +1076,6 @@ class _AddEditMenuDialogState extends State<AddEditMenuDialog> {
           Navigator.pop(context); // Close loading
 
           if (success) {
-            // Call onSave callback
-            widget.onSave(menuItem);
-
             // Show success message
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

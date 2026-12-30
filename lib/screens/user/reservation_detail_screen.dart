@@ -24,6 +24,7 @@ class ReservationDetailScreen extends StatefulWidget {
 
 class _ReservationDetailScreenState extends State<ReservationDetailScreen> {
   bool _isUploading = false;
+  bool _isCancelling = false;
 
   @override
   void initState() {
@@ -82,6 +83,10 @@ class _ReservationDetailScreenState extends State<ReservationDetailScreen> {
                     widget.reservation.status == 'payment_review') &&
                 widget.reservation.paymentProofUrl != null)
               _buildPaymentProofStatus(),
+            if (widget.reservation.isCancellable) ...[
+              const SizedBox(height: 12),
+              _buildCancelReservationButton(),
+            ],
           ],
         ),
       ),
@@ -617,6 +622,80 @@ class _ReservationDetailScreenState extends State<ReservationDetailScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildCancelReservationButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: _isCancelling ? null : _cancelReservation,
+        icon: _isCancelling
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.cancel_outlined),
+        label: Text(_isCancelling ? 'Membatalkan...' : 'Batalkan Reservasi'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.red,
+          side: const BorderSide(color: Colors.red),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cancelReservation() async {
+    final shouldCancel = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Batalkan reservasi?'),
+        content: const Text(
+          'Reservasi yang dibatalkan tidak dapat dipulihkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Kembali'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (shouldCancel != true || !mounted) return;
+
+    setState(() => _isCancelling = true);
+    final reservationProvider = Provider.of<ReservationProvider>(
+      context,
+      listen: false,
+    );
+    final success = await reservationProvider.cancelReservation(
+      widget.reservation.id,
+      'Dibatalkan oleh pengguna',
+    );
+
+    if (!mounted) return;
+    setState(() => _isCancelling = false);
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reservasi berhasil dibatalkan')),
+      );
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            reservationProvider.error ?? 'Gagal membatalkan reservasi',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   Widget _buildUploadPaymentButton() {

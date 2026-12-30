@@ -4,6 +4,8 @@ import '../../providers/auth_provider.dart';
 import '../../services/analytics_service.dart';
 import '../../utils/theme.dart';
 import 'login_screen.dart';
+import '../owner/owner_home_screen.dart';
+import '../user/home_screen.dart';
 import '../../widgets/PhoneNumberInput.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -163,7 +165,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      await authProvider.register(
+      final verificationSent = await authProvider.register(
         _emailController.text.trim(),
         _passwordController.text.trim(),
         _usernameController.text.trim(),
@@ -173,7 +175,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       // Show success dialog and navigate
       _showSuccessDialog(
-        'Registrasi berhasil! Silakan login dengan akun Anda.',
+        verificationSent
+            ? 'Tautan verifikasi telah dikirim ke ${_emailController.text.trim()}. '
+                  'Buka email tersebut dan verifikasi akun sebelum login. '
+                  'Periksa juga folder spam.'
+            : 'Akun berhasil dilengkapi. Silakan login dengan email dan password Anda.',
         onClose: () {
           Navigator.pushReplacement(
             context,
@@ -194,49 +200,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _signUpWithGoogle() async {
+    if (!_agreeToTerms) {
+      _showErrorDialog(
+        'Perhatian',
+        'Harap setujui syarat dan ketentuan terlebih dahulu',
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final userCredential = await authProvider.registerWithGoogle(
+        role: _selectedRole,
+      );
+      if (!mounted || userCredential == null) return;
 
-      // Get email from Google account picker
-      final email = await authProvider.getGoogleAccountEmail();
+      await AnalyticsService.logRegister('google');
+      if (!mounted) return;
 
-      if (email == null) {
-        // User canceled
-        setState(() {
-          _isLoading = false;
-        });
-        return;
-      }
-
-      // Auto-fill email field
-      _emailController.text = email;
-
-      setState(() {
-        _isLoading = false;
-      });
-
-      // Show message to complete the form
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Email terisi otomatis: $email\nSilakan lengkapi form untuk registrasi',
-          ),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 3),
-        ),
+      final Widget destination = switch (authProvider.user?.role) {
+        'Pengguna' => const HomeScreen(),
+        'Pemilik Resto' => const OwnerHomeScreen(),
+        _ => throw Exception('Role akun tidak valid. Hubungi administrator.'),
+      };
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => destination),
+        (_) => false,
       );
     } catch (e) {
+      if (!mounted) return;
       _showErrorDialog(
         'Google Sign-In Gagal',
         e.toString().replaceAll('Exception: ', ''),
       );
-      setState(() {
-        _isLoading = false;
-      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -382,7 +389,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             return 'Please enter email';
                           }
                           if (!RegExp(
-                            r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                            r'^[\w.+-]+@([\w-]+\.)+[A-Za-z]{2,}$',
                           ).hasMatch(value)) {
                             return 'Please enter a valid email';
                           }
@@ -627,6 +634,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                         ),
+                      ),
+
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Nama dan email akan diambil dari akun Google Anda.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
 
                       const SizedBox(height: 16),
