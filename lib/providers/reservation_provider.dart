@@ -476,11 +476,7 @@ class ReservationProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      await _reservationService.updateReservationStatus(
-        reservationId,
-        'cancelled',
-        reason: reason,
-      );
+      await _reservationService.cancelReservation(reservationId, reason);
       await AnalyticsService.logActivity('reservation_cancelled');
       return true;
     } catch (e) {

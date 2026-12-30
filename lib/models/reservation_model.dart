@@ -182,6 +182,7 @@ class Reservation {
       status == 'awaiting_payment' ||
       status == 'payment_review' ||
       status == 'payment_rejected';
+  bool get isCancellable => isPending && !isConfirmed;
   // isAccepted = hanya confirmed (benar-benar sudah diterima/selesai)
   bool get isAccepted => status == 'accepted' || status == 'confirmed';
 

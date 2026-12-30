@@ -18,6 +18,11 @@ class AuthProvider with ChangeNotifier {
   String? get error => _error;
   bool get isAuthenticated => _auth.currentUser != null;
 
+  Future<void> _sendEmailVerification(User user) async {
+    await _auth.setLanguageCode('id');
+    await user.sendEmailVerification();
+  }
+
   String _normalizeRole(String role) {
     switch (role) {
       case 'owner':
@@ -56,6 +61,11 @@ class AuthProvider with ChangeNotifier {
   Future<UserModel?> restoreSession() async {
     final currentUser = await _auth.authStateChanges().first;
     if (currentUser == null) {
+      _user = null;
+      return null;
+    }
+    if (!currentUser.emailVerified) {
+      await _auth.signOut();
       _user = null;
       return null;
     }
@@ -156,7 +166,28 @@ class AuthProvider with ChangeNotifier {
       }
 
       // Login pakai email dan password
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final authenticatedUser = credential.user;
+      if (authenticatedUser == null) {
+        throw Exception('Gagal memuat akun yang baru saja login.');
+      }
+
+      await authenticatedUser.reload();
+      final refreshedUser = _auth.currentUser ?? authenticatedUser;
+      if (!refreshedUser.emailVerified) {
+        try {
+          await _sendEmailVerification(refreshedUser);
+        } finally {
+          await _auth.signOut();
+        }
+        throw Exception(
+          'Email belum diverifikasi. Tautan verifikasi baru dikirim. '
+          'Periksa kotak masuk atau folder spam, lalu login kembali.',
+        );
+      }
 
       // Simpan user ke state provider
       DateTime createdAt;
@@ -189,7 +220,6 @@ class AuthProvider with ChangeNotifier {
       print('Login success: ${_user?.username} (${_user?.role})');
       _isLoading = false;
       notifyListeners();
-
     } on FirebaseAuthException catch (e) {
       final message = _getLoginAuthErrorMessage(e.code);
       _error = message;
@@ -236,7 +266,7 @@ class AuthProvider with ChangeNotifier {
   }
 
   // 🔹 Register
-  Future<void> register(
+  Future<bool> register(
     String email,
     String password,
     String username,
@@ -257,14 +287,17 @@ class AuthProvider with ChangeNotifier {
         throw 'Username already exists';
       }
 
-      // Buat user baru
-      final userCredential = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
+      final userCredential = await _createOrResumeManualAccount(
+        email,
+        password,
       );
+      final authenticatedUser = userCredential.user;
+      if (authenticatedUser == null) {
+        throw Exception('Gagal memuat akun yang baru saja dibuat.');
+      }
 
       final user = UserModel(
-        id: userCredential.user!.uid,
+        id: authenticatedUser.uid,
         email: email,
         username: username,
         role: role,
@@ -273,18 +306,102 @@ class AuthProvider with ChangeNotifier {
 
       await _firestore
           .collection('users')
-          .doc(userCredential.user!.uid)
+          .doc(authenticatedUser.uid)
           .set(user.toMap());
 
+      final verificationSent = !authenticatedUser.emailVerified;
+      if (verificationSent) {
+        await _sendEmailVerification(authenticatedUser);
+      }
       await _auth.signOut();
       _user = null;
       _isLoading = false;
       notifyListeners();
-    } catch (e) {
-      _error = e.toString();
+      return verificationSent;
+    } on FirebaseAuthException catch (e) {
+      if (_auth.currentUser != null) {
+        await _auth.signOut();
+      }
+      final message = _getRegistrationAuthErrorMessage(e.code);
+      _error = message;
       _isLoading = false;
       notifyListeners();
-      rethrow;
+      throw Exception(message);
+    } catch (e) {
+      if (_auth.currentUser != null) {
+        await _auth.signOut();
+      }
+      final detail = e.toString().replaceFirst('Exception: ', '');
+      final message = switch (detail) {
+        'Username already exists' =>
+          'Username sudah digunakan. Silakan pilih username lain.',
+        'Email already registered' =>
+          'Email sudah terdaftar. Silakan login dengan akun tersebut.',
+        _ => detail,
+      };
+      _error = message;
+      _isLoading = false;
+      notifyListeners();
+      throw Exception(message);
+    }
+  }
+
+  Future<UserCredential> _createOrResumeManualAccount(
+    String email,
+    String password,
+  ) async {
+    try {
+      return await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'email-already-in-use') rethrow;
+
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) {
+        throw Exception('Gagal memuat akun yang sudah ada.');
+      }
+
+      final userProfile = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      if (userProfile.exists) {
+        await _auth.signOut();
+        throw Exception('Email already registered');
+      }
+
+      return credential;
+    }
+  }
+
+  String _getRegistrationAuthErrorMessage(String code) {
+    switch (code) {
+      case 'email-already-in-use':
+        return 'Email sudah terdaftar. Silakan login atau gunakan email lain.';
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Email ini sudah pernah digunakan. Periksa password atau gunakan fitur lupa password.';
+      case 'user-not-found':
+      case 'account-exists-with-different-credential':
+        return 'Email ini sudah digunakan dengan metode login lain. Silakan login menggunakan metode tersebut.';
+      case 'invalid-email':
+        return 'Format email tidak valid.';
+      case 'weak-password':
+        return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
+      case 'operation-not-allowed':
+        return 'Pendaftaran dengan email belum diaktifkan. Hubungi administrator.';
+      case 'too-many-requests':
+        return 'Terlalu banyak percobaan. Tunggu beberapa saat sebelum mencoba lagi.';
+      case 'network-request-failed':
+        return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+      default:
+        return 'Registrasi gagal. Silakan coba lagi.';
     }
   }
 
@@ -429,6 +546,8 @@ class AuthProvider with ChangeNotifier {
   Future<UserCredential?> signInWithGoogle() async {
     try {
       _isLoading = true;
+      _error = null;
+      _user = null;
       notifyListeners();
 
       // Sign out first to always show account picker
@@ -523,6 +642,9 @@ class AuthProvider with ChangeNotifier {
 
   String _friendlyGoogleSignInError(Object error) {
     if (error is FirebaseAuthException) {
+      if (error.code == 'account-exists-with-different-credential') {
+        return 'Email ini sudah terdaftar dengan metode login lain. Silakan login menggunakan metode tersebut.';
+      }
       return _getLoginAuthErrorMessage(error.code);
     }
     if (error is FirebaseException) {
@@ -534,6 +656,19 @@ class AuthProvider with ChangeNotifier {
     }
 
     final detail = error.toString().toLowerCase();
+    if (detail.contains('api exception: 10') ||
+        detail.contains('developer_error')) {
+      return 'Konfigurasi Google Sign-In belum sesuai. Daftarkan SHA-1 sertifikat Android ini di Firebase Console, lalu unduh ulang google-services.json.';
+    }
+    if (detail.contains('username already exists')) {
+      return 'Username sudah digunakan. Silakan pilih username lain.';
+    }
+    if (detail.contains('email already registered')) {
+      return 'Email ini sudah terdaftar. Silakan login menggunakan metode yang digunakan sebelumnya.';
+    }
+    if (detail.contains('google account already registered')) {
+      return 'Akun Google sudah terdaftar. Silakan login.';
+    }
     if (detail.contains('belum terdaftar')) {
       return 'Akun belum terdaftar. Silakan daftar terlebih dahulu.';
     }
@@ -543,29 +678,104 @@ class AuthProvider with ChangeNotifier {
     return 'Login dengan Google gagal. Silakan coba lagi atau gunakan metode login lain.';
   }
 
-  // Get Google account email only (for registration form)
-  Future<String?> getGoogleAccountEmail() async {
+  Future<UserCredential?> registerWithGoogle({required String role}) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
     try {
-      // Sign out first to always show account picker
       await _googleSignIn.signOut();
-
-      // Trigger the authentication flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-
       if (googleUser == null) {
-        // User canceled the sign-in
         return null;
       }
 
-      // Return email and sign out (don't create Firebase account yet)
-      final email = googleUser.email;
-      await _googleSignIn.signOut();
+      final existingEmail = await _firestore
+          .collection('users')
+          .where('email', isEqualTo: googleUser.email)
+          .limit(1)
+          .get();
+      if (existingEmail.docs.isNotEmpty) {
+        throw Exception('Email already registered');
+      }
 
-      return email;
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      final userCredential = await _auth.signInWithCredential(credential);
+      final firebaseUser = userCredential.user;
+      if (firebaseUser == null) {
+        throw Exception('Google account could not be authenticated');
+      }
+
+      final userDoc = await _firestore
+          .collection('users')
+          .doc(firebaseUser.uid)
+          .get();
+      if (userDoc.exists) {
+        throw Exception('Google account already registered');
+      }
+
+      final username = await _createGoogleUsername(
+        googleUser.displayName,
+        googleUser.email,
+      );
+      final user = UserModel(
+        id: firebaseUser.uid,
+        email: firebaseUser.email ?? googleUser.email,
+        username: username,
+        role: role,
+        profileImage: googleUser.photoUrl,
+        createdAt: DateTime.now(),
+      );
+      await _firestore
+          .collection('users')
+          .doc(firebaseUser.uid)
+          .set(user.toMap());
+
+      _user = user;
+      return userCredential;
     } catch (e) {
-      print('Get Google Email Error: $e');
-      return null;
+      if (_auth.currentUser != null) {
+        await _auth.signOut();
+      }
+      final message = _friendlyGoogleSignInError(e);
+      _error = message;
+      throw Exception(message);
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
+  }
+
+  Future<String> _createGoogleUsername(
+    String? displayName,
+    String email,
+  ) async {
+    var base =
+        (displayName?.trim().isNotEmpty == true
+                ? displayName!.trim()
+                : email.split('@').first)
+            .replaceAll(RegExp(r'\s+'), '_');
+    if (base.length < 3) {
+      base = 'user_$base';
+    }
+
+    for (var suffix = 1; suffix <= 100; suffix++) {
+      final username = suffix == 1 ? base : '${base}_$suffix';
+      final existingUsername = await _firestore
+          .collection('users')
+          .where('username', isEqualTo: username)
+          .limit(1)
+          .get();
+      if (existingUsername.docs.isEmpty) {
+        return username;
+      }
+    }
+
+    throw Exception('Unable to generate a unique username');
   }
 
   // 🔹 Send Password Reset Email (Firebase Native)

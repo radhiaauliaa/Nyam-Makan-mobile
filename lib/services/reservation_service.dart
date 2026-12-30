@@ -7,6 +7,11 @@ class ReservationUnavailableException implements Exception {
   String toString() => 'Restoran tidak menerima reservasi baru saat ini.';
 }
 
+class ReservationNotCancellableException implements Exception {
+  @override
+  String toString() => 'Reservasi ini sudah tidak dapat dibatalkan.';
+}
+
 class ReservationService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -122,6 +127,42 @@ class ReservationService {
       });
     } catch (e) {
       throw Exception('Gagal mengupdate status reservasi: $e');
+    }
+  }
+
+  Future<void> cancelReservation(String reservationId, String reason) async {
+    final reservationRef = _firestore
+        .collection('reservations')
+        .doc(reservationId);
+
+    try {
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(reservationRef);
+        final status =
+            snapshot.data()?['status'] as String? ?? 'pending_review';
+        const cancellableStatuses = {
+          'pending',
+          'pending_review',
+          'waiting_user_response',
+          'awaiting_payment',
+          'payment_review',
+          'payment_rejected',
+        };
+
+        if (!snapshot.exists || !cancellableStatuses.contains(status)) {
+          throw ReservationNotCancellableException();
+        }
+
+        transaction.update(reservationRef, {
+          'status': 'cancelled',
+          'rejectionReason': reason,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } on ReservationNotCancellableException {
+      rethrow;
+    } catch (e) {
+      throw Exception('Gagal membatalkan reservasi: $e');
     }
   }
 
